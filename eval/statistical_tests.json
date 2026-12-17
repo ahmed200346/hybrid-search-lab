@@ -1,0 +1,321 @@
+{
+ "generated_at": "2026-12-17T17:17:29",
+ "protocol": "Protocole d'évaluation : bootstrap 1000 questions, seed 42 ; wilcoxon paired, α=0.05",
+ "scipy_version": "1.14.1",
+ "sets": {
+  "A_frozen_36q": {
+   "label": "jeu gelé `eval/v1.2` (36 questions, officiel)",
+   "n_questions": 36,
+   "ci": {
+    "dense|ALL": {
+     "recall@5": {
+      "low": 0.6204,
+      "high": 0.8611,
+      "mean": 0.7454
+     },
+     "ndcg@5": {
+      "low": 0.5455,
+      "high": 0.7159,
+      "mean": 0.6309
+     }
+    },
+    "dense|keyword": {
+     "recall@5": {
+      "low": 0.6111,
+      "high": 0.9167,
+      "mean": 0.7778
+     },
+     "ndcg@5": {
+      "low": 0.5981,
+      "high": 0.7788,
+      "mean": 0.6893
+     }
+    },
+    "dense|semantic": {
+     "recall@5": {
+      "low": 0.5185,
+      "high": 0.8611,
+      "mean": 0.713
+     },
+     "ndcg@5": {
+      "low": 0.4228,
+      "high": 0.6953,
+      "mean": 0.5725
+     }
+    },
+    "hybrid|ALL": {
+     "recall@5": {
+      "low": 0.7269,
+      "high": 0.9213,
+      "mean": 0.8287
+     },
+     "ndcg@5": {
+      "low": 0.5961,
+      "high": 0.7356,
+      "mean": 0.6662
+     }
+    },
+    "hybrid|keyword": {
+     "recall@5": {
+      "low": 0.8056,
+      "high": 1.0,
+      "mean": 0.9167
+     },
+     "ndcg@5": {
+      "low": 0.6447,
+      "high": 0.8048,
+      "mean": 0.7285
+     }
+    },
+    "hybrid|semantic": {
+     "recall@5": {
+      "low": 0.5648,
+      "high": 0.9074,
+      "mean": 0.7407
+     },
+     "ndcg@5": {
+      "low": 0.4763,
+      "high": 0.7159,
+      "mean": 0.6039
+     }
+    },
+    "sparse|ALL": {
+     "recall@5": {
+      "low": 0.6528,
+      "high": 0.8935,
+      "mean": 0.7824
+     },
+     "ndcg@5": {
+      "low": 0.5571,
+      "high": 0.7204,
+      "mean": 0.6394
+     }
+    },
+    "sparse|keyword": {
+     "recall@5": {
+      "low": 0.8056,
+      "high": 1.0,
+      "mean": 0.9167
+     },
+     "ndcg@5": {
+      "low": 0.655,
+      "high": 0.8126,
+      "mean": 0.7379
+     }
+    },
+    "sparse|semantic": {
+     "recall@5": {
+      "low": 0.4259,
+      "high": 0.8338,
+      "mean": 0.6482
+     },
+     "ndcg@5": {
+      "low": 0.414,
+      "high": 0.6594,
+      "mean": 0.5408
+     }
+    }
+   },
+   "best_single_ndcg_all": "sparse",
+   "wilcoxon": [
+    {
+     "metric": "recall@5",
+     "comparison": "hybrid_vs_dense",
+     "best_single": false,
+     "n_pairs": 36,
+     "stat": 6.5,
+     "p_value": 0.18746203261647498,
+     "significant_p_lt_0.05": false,
+     "note": ""
+    },
+    {
+     "metric": "recall@5",
+     "comparison": "hybrid_vs_sparse",
+     "best_single": true,
+     "n_pairs": 36,
+     "stat": 19.0,
+     "p_value": 0.37388924743516005,
+     "significant_p_lt_0.05": false,
+     "note": ""
+    },
+    {
+     "metric": "ndcg@5",
+     "comparison": "hybrid_vs_dense",
+     "best_single": false,
+     "n_pairs": 36,
+     "stat": 129.0,
+     "p_value": 0.5485062355001472,
+     "significant_p_lt_0.05": false,
+     "note": ""
+    },
+    {
+     "metric": "ndcg@5",
+     "comparison": "hybrid_vs_sparse",
+     "best_single": true,
+     "n_pairs": 36,
+     "stat": 211.0,
+     "p_value": 0.46840775868536677,
+     "significant_p_lt_0.05": false,
+     "note": ""
+    }
+   ]
+  },
+  "B_validation_17q": {
+   "label": "jeu de validation indépendant (17 questions, contrepartie anti-biais)",
+   "n_questions": 17,
+   "ci": {
+    "dense|ALL": {
+     "recall@5": {
+      "low": 0.7059,
+      "high": 1.0,
+      "mean": 0.8824
+     },
+     "ndcg@5": {
+      "low": 0.5237,
+      "high": 0.7978,
+      "mean": 0.6752
+     }
+    },
+    "dense|keyword": {
+     "recall@5": {
+      "low": 0.5,
+      "high": 1.0,
+      "mean": 0.75
+     },
+     "ndcg@5": {
+      "low": 0.2796,
+      "high": 0.7225,
+      "mean": 0.4998
+     }
+    },
+    "dense|semantic": {
+     "recall@5": {
+      "low": 1.0,
+      "high": 1.0,
+      "mean": 1.0
+     },
+     "ndcg@5": {
+      "low": 0.7194,
+      "high": 0.9253,
+      "mean": 0.831
+     }
+    },
+    "hybrid|ALL": {
+     "recall@5": {
+      "low": 0.7059,
+      "high": 1.0,
+      "mean": 0.8824
+     },
+     "ndcg@5": {
+      "low": 0.6665,
+      "high": 0.8764,
+      "mean": 0.7795
+     }
+    },
+    "hybrid|keyword": {
+     "recall@5": {
+      "low": 0.375,
+      "high": 1.0,
+      "mean": 0.75
+     },
+     "ndcg@5": {
+      "low": 0.5114,
+      "high": 0.8165,
+      "mean": 0.6635
+     }
+    },
+    "hybrid|semantic": {
+     "recall@5": {
+      "low": 1.0,
+      "high": 1.0,
+      "mean": 1.0
+     },
+     "ndcg@5": {
+      "low": 0.7653,
+      "high": 0.975,
+      "mean": 0.8827
+     }
+    },
+    "sparse|ALL": {
+     "recall@5": {
+      "low": 0.5882,
+      "high": 1.0,
+      "mean": 0.8235
+     },
+     "ndcg@5": {
+      "low": 0.58,
+      "high": 0.8219,
+      "mean": 0.708
+     }
+    },
+    "sparse|keyword": {
+     "recall@5": {
+      "low": 0.25,
+      "high": 1.0,
+      "mean": 0.625
+     },
+     "ndcg@5": {
+      "low": 0.3904,
+      "high": 0.7865,
+      "mean": 0.5993
+     }
+    },
+    "sparse|semantic": {
+     "recall@5": {
+      "low": 1.0,
+      "high": 1.0,
+      "mean": 1.0
+     },
+     "ndcg@5": {
+      "low": 0.6759,
+      "high": 0.9167,
+      "mean": 0.8046
+     }
+    }
+   },
+   "best_single_ndcg_all": "sparse",
+   "wilcoxon": [
+    {
+     "metric": "recall@5",
+     "comparison": "hybrid_vs_dense",
+     "best_single": false,
+     "n_pairs": 17,
+     "stat": 1.5,
+     "p_value": 1.0,
+     "significant_p_lt_0.05": false,
+     "note": ""
+    },
+    {
+     "metric": "recall@5",
+     "comparison": "hybrid_vs_sparse",
+     "best_single": true,
+     "n_pairs": 17,
+     "stat": 0.0,
+     "p_value": 0.31731050786291415,
+     "significant_p_lt_0.05": false,
+     "note": ""
+    },
+    {
+     "metric": "ndcg@5",
+     "comparison": "hybrid_vs_dense",
+     "best_single": false,
+     "n_pairs": 17,
+     "stat": 2.0,
+     "p_value": 0.005822758233189511,
+     "significant_p_lt_0.05": true,
+     "note": ""
+    },
+    {
+     "metric": "ndcg@5",
+     "comparison": "hybrid_vs_sparse",
+     "best_single": true,
+     "n_pairs": 17,
+     "stat": 25.0,
+     "p_value": 0.15195618574341052,
+     "significant_p_lt_0.05": false,
+     "note": ""
+    }
+   ]
+  }
+ }
+}

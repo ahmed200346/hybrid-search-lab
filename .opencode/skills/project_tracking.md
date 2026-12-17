@@ -1,0 +1,77 @@
+# Project Tracking — HybridSearch Lab
+
+Liste des tâches et des phases (suivi d'avancement). Les protocoles du projet (qualité code, tests, éthique des données, évaluation, validation du corpus) sont définis par les skills **`.opencode/skills/`** (`code_quality`, `testing_strategy`, `data_ethics`, `evaluation_protocol`, `corpus_validation`) et documentés dans la documentation du repo (`README.md` racine, `TECHNIQUE.md`, README de module). Mise à jour après chaque tâche validée.
+
+---
+
+## Phase 0 — Mise en place
+
+- [x] Tâches 0.1 — Environnement Python 3.12 : imports critiques OK
+- [x] Tâches 0.2 — venv Python 3.12 + dépendances (DLL bloquées par Windows Defender → REST httpx)
+- [x] Tâches 0.3 — Smoke Ollama : qwen3:8b + bge-m3 (embeddings 1024 dims)
+- [x] Tâches 0.4 — Git + structure de dossiers (premier commit bbdca49)
+- [x] Tâches 0.5 — Qdrant WSL 1.20.4 + collection `bct_chunks` (1024, Cosine, float32, index payload)
+
+## Phase 1 — Corpus BCT
+
+- [x] Tâches 1.1 — 19 PDF BCT collectés (sources officielles, provenance HTTP 200 + SHA-256 19/19)
+- [x] Tâches 1.2 — Métadonnées enrichies `metadata.jsonl` (croisées page 1 ; correction tracée bct_2018_16→bct_2018_61)
+- [x] Tâches 1.3 — Contrôle qualité : 19/19 texte natif, 0 scanné, 0 doublon
+- [x] Tâches 1.4 — Corpus validé : `validation_report.md` GATE PASSED (13 thèmes, 2017-2025)
+
+## Phase 2 — Ingestion
+
+- [x] Tâches 2.1 — `pdf_parser.py` → 212 pages (nettoyage conservateur, idempotent)
+- [x] Tâches 2.2 — `chunker.py` 500/75/50 → 212 chunks (scan PII, proxy mots)
+- [x] Tâches 2.3 — Schéma Pydantic `chunk_schema.py` (invariants gelés + qdrant_payload)
+- [x] Tâches 2.4 — **Jalon 1** : CLI « 19 docs → 212 chunks » + échantillons (seed 42)
+
+## Phase 3 — Indexation double
+
+- [x] Tâches 3.1 — `dense.py` : bge-m3 → Qdrant (REST httpx, uuid5) — 212/212 points green
+- [x] Tâches 3.2 — `sparse.py` : BM25Okapi normalisation FR → JSON versionné (57 309 tokens, vocab. 4 133)
+- [x] Tâches 3.3 — `reindex.py` idempotent (2 runs identiques, hash stable)
+- [x] Tâches 3.4 — **Jalon 2** : CLI top-5 dense vs sparse (divergence/convergence observées)
+
+## Phase 4 — Retrieval + API
+
+- [x] Tâches 4.1 — `hybrid.py` : RRF pondérable (k=60 figé, module pur)
+- [x] Tâches 4.2 — `POST /search` (dense|sparse|hybrid) + `GET /health`
+- [x] Tâches 4.3 — `POST /ingest` (PII block, 409 doublon, non-écrasement, sidecar sha256)
+- [x] Tâches 4.4 — **Jalon 3** : même requête en 3 modes via Swagger (diff observable)
+
+## Phase 5 — Génération RAG locale
+
+- [x] Tâches 5.1 — `local_llm.py` (prompt strict, citations [S\<n\>], politique « local uniquement »)
+- [x] Tâches 5.2 — `POST /ask` (sources + latences + audit `rag_queries.jsonl` rétention 30 j)
+- [x] Tâches 5.3 — Paramètre `model` + `GET /models` (politique locale générique, `:cloud`/`-cloud` refusés)
+- [x] Tâches 5.4 — **Jalon 4** : fidélité 4/5, refus 2/2 → trou Q3 corrigé (pool `max(10, 4×top_k)`)
+
+## Phase 6 — Jeu de test & évaluation
+
+- [x] Tâches 6.1 — 36 questions gelées (18 sémantiques + 18 mots-clés) + dev set 5 questions
+- [x] Tâches 6.2 — Vérité terrain 145 annotations ; triple vérification ; gels `eval/v1` → `v1.1` → `v1.2` (hash 48a70548…)
+- [x] Tâches 6.3 — `metrics.py` : Recall@5 / NDCG@5 (formules figées, gains linéaires)
+- [x] Tâches 6.4 — `POST /evaluate` + artefacts `results_detailed.csv` / `summary_table.md`
+- [x] Tâches 6.5 — **Jalon 5** : résultats honnêtes + IC 95 % + Wilcoxon (A : hybrid non sig. p≥0,19 ; B : p=0,0058)
+- [x] Tâches 6.6 — Chunking étudié : Δ=+0,0000 → NE PAS ADOPTER (goulot inter-pages, 10/10 near-miss)
+
+## Phase 7 — Frontend React
+
+- [x] Tâches 7.1 — Scaffold Vite + client API typé + CORS restreint 5173
+- [x] Tâches 7.2 — Search Playground (3 colonnes en parallèle)
+- [x] Tâches 7.3 — Chat RAG (sources citées + latences + modèles locaux)
+- [x] Tâches 7.4 — Benchmark Dashboard (Recharts lazy, runs réels `/evaluate`)
+
+## Phase 8 — Rapport & documentation
+
+- [x] Tâches 8.0 — Complément RAGAS (faithfulness 0,8464 / relevancy 0,7982, judge qwen3:8b local)
+- [x] Tâches 8.1 — `TECHNIQUE.md` (choix de conception, limites, reproductibilité)
+- [x] Tâches 8.1b — Récapitulatif pédagogique docx (local, personnel)
+- [x] Tâches 8.2 — `RAPPORT_ANALYSE.md` (interprétation par catégorie)
+- [x] Tâches 8.2b — Nettoyage README + jeu de test manuel (`test/`) + préparation workspace
+- [x] Tâches 8.2c — Neutralisation du code (étape A) + quickstart README racine + redesign frontend (panneau métriques Chat RAG + boutons/chips)
+- [x] Tâches 8.2d — Métriques PAR réponse dans le Chat RAG (demande utilisateur — niveau A+B choisi) : `POST /question-metrics` (R@5/NDCG réels si correspondance au jeu gelé 36q ou set B — k=5 figé, normalisation conservatrice pas de fuzzy, GT lecture seule) + `POST /evaluate-answer` (RAGAS à la demande — juge local qwen3:8b, coût mesuré ~100-380 s, NaN retry unique + consignation honnête, refus non évalués) + couverture des citations ([S<n>]) + panneau statique remplacé par les métriques dans les bulles + questions suggérées = textes exacts du jeu gelé ; 12 tests (125 passed exit 0, gates verts) ; réel : Q019 exact hybrid → matched R@5 1.0 / NDCG 0.922 = identique à results_detailed.csv ; docs alignées (backend/README section « Métriques par réponse », frontend/README, README racine, test/QUESTIONS)
+- [x] Tâches 8.2e — README racine restructuré (demande utilisateur — « le setup doit être après l'architecture, avec lien du README pour chaque partie, car l'user n'aura pas mon Qdrant local ») : ordre vue générale → **architecture** → setup ; nouvelle section « 🧩 Du PDF aux chunks — chaque étape » (tableau gate → parsing → **chunking 500/75/50, overlap 75, jamais à cheval sur 2 pages, scan PII** → double index) ; note IMPORTANTE « **rien n'est pré-construit dans le dépôt** » (PDF/chunks/Qdrant/BM25 régénérés localement — l'user construit son propre Qdrant de zéro, étape 4 du démarrage rapide) ; carte des modules avec colonne « Détails » (liens backend/eval/data/frontend/test README) + ligne `test/` ajoutée (tableau doc ET carte) ; démarrage rapide déplacé après l'architecture ; 113→125 tests partout (root ×7, TECHNIQUE ×2, frontend/README, backend/README ×2, skill code_quality) — grep « 113 » = 0 dans les .md
+- [x] Tâches 8.2f — Forme finale du dépôt GitHub (demande utilisateur — « logs et scripts hors repo, seulement code source + data + skills mentionnés dans README racine avec explication brief de chaque skill + mentionnement projet fait et validé par ces skills (vibe coding) ») : `scripts/` dés tracké (4 fichiers WSL/utilitaires — conservés en local pour la machine, `.gitignore` complété ; `logs/` + `.pytest_cache/` déjà exclus) → structure trackée finale = code source (backend, frontend, test, tests, eval) + data (manifestes + rapport gate) + `.opencode/skills/` (6 skills) + docs + requirements ; références `scripts/` réécrites partout (grep = 0) : README racine ×7 (démarrage rapide étape 3 → Docker, installation §3 Docker + alternative binaire officiel WSL + note « scripts hors dépôt », prérequis, arborescence, prérequis services), TECHNIQUE ×2 (limite infra + reproductibilité), backend/README ×2, test/QUESTIONS ×1 ; **section README racine « 🧠 Méthodologie de développement (skills) »** : tableau des 6 skills avec explication brève + NOTE « le projet a été fait et validé par ces skills » (vibe coding assisté — gates, gel avant métriques, éthique par conception) + TOC. Workspace propre.
+- [ ] Tâches 8.3 — Push GitHub complet (histoire propre à définir — accord utilisateur requis ; dépôt distant contient l'ancienne histoire ère Phase 0-1)

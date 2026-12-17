@@ -1,0 +1,127 @@
+{
+ "generated_at": "2026-12-17T14:34:52",
+ "method": {
+  "framework": "ragas 0.4.4 + langchain-ollama (Ollama local 100 %)",
+  "judge_model": "qwen3:8b",
+  "embeddings_model": "bge-m3",
+  "mode": "hybrid",
+  "top_k": 3,
+  "subset": "5 sémantiques + 5 mots-clés (déterministe par id) du jeu gelé eval/v1.2",
+  "metrics": [
+   "faithfulness",
+   "answer_relevancy"
+  ],
+  "telemetry": "aucune dans le cœur ragas 0.4.4 (intégration helicone opt-in non utilisée)",
+  "note": "complément de l'évaluation gelée — les métriques Recall@5/NDCG@5 restent la référence"
+ },
+ "summary": {
+  "n_scored": 9,
+  "n_relevancy_scored": 10,
+  "n_refused_excluded": 0,
+  "n_errors": 3,
+  "faithfulness_mean": 0.8464,
+  "answer_relevancy_mean": 0.7982
+ },
+ "questions": [
+  {
+   "id": "Q001",
+   "category": "semantic",
+   "question": "Comment une banque doit-elle organiser son contrôle interne pour prévenir l'utilisation du système bancaire au blanchiment d'argent et au financement du terrorisme ?",
+   "refused": false,
+   "faithfulness": null,
+   "answer_relevancy": 0.7987028712096533,
+   "n_sources": 3,
+   "error": "faithfulness NaN — retry; faithfulness NaN après retry (échec interne ragas)"
+  },
+  {
+   "id": "Q002",
+   "category": "semantic",
+   "question": "Comment le taux de référence du marché interbancaire en dinar est-il déterminé et publié chaque jour ?",
+   "refused": false,
+   "faithfulness": 0.9090909090909091,
+   "answer_relevancy": 0.9024459812189557,
+   "n_sources": 3,
+   "error": "faithfulness NaN — retry"
+  },
+  {
+   "id": "Q003",
+   "category": "semantic",
+   "question": "Quelles sont les responsabilités respectives de l'organe d'administration et de l'organe de gouvernance d'une banque en matière de risques ?",
+   "refused": false,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.701474236953179,
+   "n_sources": 3,
+   "error": ""
+  },
+  {
+   "id": "Q004",
+   "category": "semantic",
+   "question": "Quelles mesures une banque doit-elle prendre lorsqu'un emprunteur rencontre des difficultés de remboursement ?",
+   "refused": false,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.9296636347895012,
+   "n_sources": 3,
+   "error": ""
+  },
+  {
+   "id": "Q005",
+   "category": "semantic",
+   "question": "À quelles conditions un service permettant de payer ou de recevoir de l'argent depuis un téléphone mobile peut-il être fourni aux clients ?",
+   "refused": false,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8613494378386166,
+   "n_sources": 3,
+   "error": "faithfulness NaN — retry"
+  },
+  {
+   "id": "Q019",
+   "category": "keyword",
+   "question": "À quelle heure le TUNIBOR est-il publié chaque jour ouvré ?",
+   "refused": false,
+   "faithfulness": 0.5,
+   "answer_relevancy": 0.8367995878797175,
+   "n_sources": 3,
+   "error": ""
+  },
+  {
+   "id": "Q020",
+   "category": "keyword",
+   "question": "Avant quelle heure les banques contributrices doivent-elles actualiser leurs cotations de taux TUNIBOR ?",
+   "refused": false,
+   "faithfulness": 0.6666666666666666,
+   "answer_relevancy": 0.9119282304183861,
+   "n_sources": 3,
+   "error": ""
+  },
+  {
+   "id": "Q021",
+   "category": "keyword",
+   "question": "Que prévoit l'article 10 bis sur les provisions collectives ?",
+   "refused": false,
+   "faithfulness": 0.8333333333333334,
+   "answer_relevancy": 0.6705146262274199,
+   "n_sources": 3,
+   "error": ""
+  },
+  {
+   "id": "Q022",
+   "category": "keyword",
+   "question": "Que dispose l'article 10 bis (nouveau) de la circulaire n°2022-02 ?",
+   "refused": false,
+   "faithfulness": 0.875,
+   "answer_relevancy": 0.6344858907058881,
+   "n_sources": 3,
+   "error": ""
+  },
+  {
+   "id": "Q023",
+   "category": "keyword",
+   "question": "Quelles modifications la circulaire n°2023-02 apporte-t-elle aux engagements et provisions collectives ?",
+   "refused": false,
+   "faithfulness": 0.8333333333333334,
+   "answer_relevancy": 0.734607705745285,
+   "n_sources": 3,
+   "error": ""
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+# HybridSearch Lab — Requirements
+# Python 3.11+ recommandé (3.14 peut manquer wheels)
+
+# --- Core pipeline ---
+# PDF parsing
+pymupdf==1.24.12
+
+# Vector search (dense) — Qdrant server v1.20.4 dans WSL, appelé via REST/httpx
+# (FAISS/Chroma/qdrant-client ont des DLL natives bloquées par Windows Defender)
+# Scripts: scripts/setup_qdrant_wsl.sh + scripts/start_qdrant_wsl.sh
+# httpx déjà installé dans les deps Testing
+
+# Sparse search (BM25)
+rank-bm25==0.2.2
+
+# Embeddings & LLM via Ollama (REST httpx dans le code ; package aligné sur
+# l'installation ragas/langchain-ollama — aucun impact backend, 113 tests verts)
+ollama==0.6.5
+
+# Backend API
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.16.4  # remonté par ragas (compatible)
+python-multipart==0.0.12
+
+# --- Evaluation & Metrics ---
+# numpy >= 2.0 OBLIGATOIRE depuis ragas/datasets/pyarrow (Tache 8.0) ;
+# 2.2.6 epingle compatible scipy 1.14.1 (< 2.3). L'ancien pin 1.26.4
+# (faiss-cpu, Phase 0) est obsolete — faiss n'est plus utilise (DLL bloquées).
+numpy==2.2.6
+scipy==1.14.1
+pandas==2.2.3
+
+# --- Evaluation RAGAS (complément Tache 8.0, demande utilisateur) ---
+# Métriques de GENERATION (faithfulness/answer-relevancy) en complément des
+# métriques gelées Recall@5/NDCG@5 — ragas 0.4.4 (singletons _faithfulness/
+# _answer_relevance, le chemin canonique de evaluate()) + langchain-ollama
+# (judge qwen3:8b + embeddings bge-m3 locaux), 0 télémétrie, 0 appel cloud.
+ragas==0.4.4
+langchain-ollama==1.2.0
+
+# --- Testing ---
+pytest==8.3.4
+pytest-asyncio==0.24.0
+httpx==0.27.2
+hypothesis==6.102.1
+
+# --- Code Quality ---
+ruff==0.8.1
+mypy==1.13.0
+black==24.10.0
+pre-commit==4.0.1
+
+# --- Documentation (Tache 8.1b) ---
+python-docx==1.2.0  # génération du récapitulatif projet (scripts/generate_recap_docx.py)
+
+# --- Utilities ---
+python-dotenv==1.2.4  # remonté par ragas (compatible)
+tqdm==4.66.5
+pyyaml==6.0.2
+
+# --- Frontend (optionnel, pour plus tard) ---
+# Vite + React s'installent via npm, pas pip

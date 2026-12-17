@@ -1,0 +1,36 @@
+{"id": "Q001", "category": "semantic", "question": "Comment une banque doit-elle organiser son contrôle interne pour prévenir l'utilisation du système bancaire au blanchiment d'argent et au financement du terrorisme ?", "expected_docs": ["bct_2018_09"]}
+{"id": "Q002", "category": "semantic", "question": "Comment le taux de référence du marché interbancaire en dinar est-il déterminé et publié chaque jour ?", "expected_docs": ["bct_2018_12"]}
+{"id": "Q003", "category": "semantic", "question": "Quelles sont les responsabilités respectives de l'organe d'administration et de l'organe de gouvernance d'une banque en matière de risques ?", "expected_docs": ["bct_2021_05"]}
+{"id": "Q004", "category": "semantic", "question": "Quelles mesures une banque doit-elle prendre lorsqu'un emprunteur rencontre des difficultés de remboursement ?", "expected_docs": ["bct_2022_01"]}
+{"id": "Q005", "category": "semantic", "question": "À quelles conditions un service permettant de payer ou de recevoir de l'argent depuis un téléphone mobile peut-il être fourni aux clients ?", "expected_docs": ["bct_2020_11"]}
+{"id": "Q006", "category": "semantic", "question": "Comment un particulier peut-il accéder aux informations de crédit que la banque centrale détient le concernant ?", "expected_docs": ["bct_2019_09"]}
+{"id": "Q007", "category": "semantic", "question": "Quelles règles s'appliquent à l'activité et au fonctionnement d'un établissement qui traite des moyens de paiement ?", "expected_docs": ["bct_2018_61"]}
+{"id": "Q008", "category": "semantic", "question": "Dans quels cas les banques doivent-elles fournir gratuitement certains services de paiement aux clients ?", "expected_docs": ["bct_2020_05"]}
+{"id": "Q009", "category": "semantic", "question": "Quelles obligations incombent aux adhérents et utilisateurs de la plateforme électronique de traitement des chèques ?", "expected_docs": ["bct_2025_03"]}
+{"id": "Q010", "category": "semantic", "question": "À quelles conditions une entreprise résidente peut-elle contracter un financement en devises auprès d'un prêteur étranger ?", "expected_docs": ["bct_2020_13"]}
+{"id": "Q011", "category": "semantic", "question": "Quels sont les horaires de négociation sur le marché local des devises ?", "expected_docs": ["bct_2021_03"]}
+{"id": "Q012", "category": "semantic", "question": "Que doit faire une banque pour informer sa clientèle de façon claire sur la tarification de ses produits et services ?", "expected_docs": ["bct_2024_02"]}
+{"id": "Q013", "category": "semantic", "question": "Comment la commission chargée d'accorder les agréments délibère-t-elle et vote-t-elle sur les dossiers présentés ?", "expected_docs": ["bct_2017_01"]}
+{"id": "Q014", "category": "semantic", "question": "Quels éléments un demandeur d'agrément doit-il fournir pour démontrer la solidité de son organisation interne et de ses responsables ?", "expected_docs": ["bct_2019_20"]}
+{"id": "Q015", "category": "semantic", "question": "Comment déposer et faire traiter une demande d'autorisation relative à une opération de change sans déplacement physique ?", "expected_docs": ["bct_2025_12"]}
+{"id": "Q016", "category": "semantic", "question": "Quelles provisions une banque doit-elle constitutionnaliser pour couvrir les risques latents sur ses engagements classés ?", "expected_docs": ["bct_2021_01", "bct_2022_02", "bct_2023_02", "bct_2024_01"]}
+{"id": "Q017", "category": "semantic", "question": "Comment les créances des emprunteurs sont-elles classées selon leur niveau de difficulté de remboursement ?", "expected_docs": ["bct_2022_01"]}
+{"id": "Q018", "category": "semantic", "question": "Quel devoir de vigilance une banque exerce-t-elle envers sa clientèle dans la lutte anti-blanchiment ?", "expected_docs": ["bct_2018_09"]}
+{"id": "Q019", "category": "keyword", "question": "À quelle heure le TUNIBOR est-il publié chaque jour ouvré ?", "expected_docs": ["bct_2018_12"]}
+{"id": "Q020", "category": "keyword", "question": "Avant quelle heure les banques contributrices doivent-elles actualiser leurs cotations de taux TUNIBOR ?", "expected_docs": ["bct_2018_12"]}
+{"id": "Q021", "category": "keyword", "question": "Que prévoit l'article 10 bis sur les provisions collectives ?", "expected_docs": ["bct_2021_01", "bct_2022_02", "bct_2023_02"]}
+{"id": "Q022", "category": "keyword", "question": "Que dispose l'article 10 bis (nouveau) de la circulaire n°2022-02 ?", "expected_docs": ["bct_2022_02"]}
+{"id": "Q023", "category": "keyword", "question": "Quelles modifications la circulaire n°2023-02 apporte-t-elle aux engagements et provisions collectives ?", "expected_docs": ["bct_2023_02"]}
+{"id": "Q024", "category": "keyword", "question": "Quelle annexe de la circulaire n°91-24 la circulaire n°2024-01 abroge-t-elle et remplace-t-elle ?", "expected_docs": ["bct_2024_01"]}
+{"id": "Q025", "category": "keyword", "question": "Selon la circulaire n°2018-09, quelles informations les succursales et filiales doivent-elles mettre à disposition des fonctions de conformité du groupe ?", "expected_docs": ["bct_2018_09"]}
+{"id": "Q026", "category": "keyword", "question": "Quel lien permet d'accéder en ligne à la Centrale d'Informations de la Banque Centrale de Tunisie ?", "expected_docs": ["bct_2019_09"]}
+{"id": "Q027", "category": "keyword", "question": "Jusqu'à quel montant la commission de paiement électronique des commerçants est-elle suspendue ?", "expected_docs": ["bct_2020_05"]}
+{"id": "Q028", "category": "keyword", "question": "Que régit la circulaire n°2018-61 relative aux établissements de paiement ?", "expected_docs": ["bct_2018_61"]}
+{"id": "Q029", "category": "keyword", "question": "Quels sont l'horaire conventionnel et le fonctionnement de la séance unique sur les marchés domestiques en devises ?", "expected_docs": ["bct_2021_03"]}
+{"id": "Q030", "category": "keyword", "question": "Que désignent les créances non performantes classées 2, 3 et 4 ?", "expected_docs": ["bct_2022_01"]}
+{"id": "Q031", "category": "keyword", "question": "Qu'est-ce que la Plateforme Electronique Unique des Chèques et quels sont ses objectifs ?", "expected_docs": ["bct_2025_03"]}
+{"id": "Q032", "category": "keyword", "question": "Quelles sont les conditions des emprunts extérieurs en devises d'une durée excédant douze mois selon la circulaire n°2020-13 ?", "expected_docs": ["bct_2020_13"]}
+{"id": "Q033", "category": "keyword", "question": "Quelles obligations l'article 53 impose-t-il à l'organe d'administration de l'entité consolidante ?", "expected_docs": ["bct_2021_05"]}
+{"id": "Q034", "category": "keyword", "question": "Quel rapport sur le dispositif de contrôle interne la décision n°2019-20 exige-t-elle dans le dossier d'agrément ?", "expected_docs": ["bct_2019_20"]}
+{"id": "Q035", "category": "keyword", "question": "Que prévoit la circulaire n°2024-02 sur les conditions de banque à mettre à la disposition de la clientèle ?", "expected_docs": ["bct_2024_02"]}
+{"id": "Q036", "category": "keyword", "question": "Quelles procédures la circulaire n°2025-12 fixe-t-elle pour les demandes d'autorisation relatives aux opérations de change ?", "expected_docs": ["bct_2025_12"]}

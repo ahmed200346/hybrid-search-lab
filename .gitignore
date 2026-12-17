@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+data/raw/*.pdf
+data/raw/uploads/
+data/processed/
+data/qdrant/
+*.index
+*.pkl
+*.faiss
+chroma_db/
+
+# Frontend (Tache 7.1)
+node_modules/
+dist/
+*.local
+
+# Local tooling / scratch
+get-pip.py
+
+# Logs
+logs/
+*.log
+
+# Ollama (local models)
+.ollama/
+
+# Local / personnel — conservé en local uniquement, jamais poussé sur GitHub
+# (scripts/ = utilitaires machine-spécifiques : WSL Qdrant avec chemins absolus,
+#  générateur du docx récap — hors dépôt, Docker est le chemin documenté)
+RECAP_PROJET_HybridSearchLab.docx
+CahierDesCharges_HybridSearchLab.docx
+Design.md
+extract_docx.*
+extraits.txt
+scripts/
+
+# Agent (opencode) — seuls les skills (méthodologie de développement) sont publiés
+.opencode/*
+!.opencode/skills/
