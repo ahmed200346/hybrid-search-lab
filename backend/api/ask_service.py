@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -37,6 +37,7 @@ for _p in (
         sys.path.insert(0, str(_p))
 
 import local_llm  # noqa: E402
+import conversation_store  # noqa: E402
 from search_service import MODES, SearchService  # noqa: E402
 
 DEFAULT_LOG = _ROOT / "logs" / "rag_queries.jsonl"
@@ -73,6 +74,8 @@ class AskResult:
     retrieval_ms: int
     generation_ms: int
     latency_ms: int
+    conversation_id: int | None = None
+    message_id: int | None = None  # id du message assistant en base (métriques)
 
 
 def _parse_timestamp(value: str) -> datetime | None:
@@ -108,10 +111,14 @@ class AskService:
     """Retrieval -> contexte -> génération + sources + latences + audit."""
 
     def __init__(
-        self, search_service: SearchService, config: AskConfig | None = None
+        self,
+        search_service: SearchService,
+        config: AskConfig | None = None,
+        store: conversation_store.ConversationStore | None = None,
     ) -> None:
         self.search = search_service
         self.config = config or AskConfig()
+        self.store = store
 
     def ask(
         self,
@@ -119,18 +126,22 @@ class AskService:
         mode: str = "hybrid",
         top_k: int = 3,
         model: str | None = None,
+        conversation_id: int | None = None,
     ) -> AskResult:
         if mode not in MODES:
             raise ValueError(f"mode inconnu : {mode!r} (attendu : {MODES})")
         if not question or not question.strip():
             raise ValueError("question vide")
-        # Politique générique « local uniquement » : le modèle
-        # demandé doit figurer dans les modèles réels de l'Ollama local
-        # (`/api/tags`, `:cloud` filtrés) — aucun nom codé en dur.
-        available = local_llm.list_local_models(
+        # Politique générique « local uniquement » : le modèle demandé doit
+        # figurer dans les modèles de GÉNÉRATION réels de l'Ollama local
+        # (`/api/tags`, `:cloud` + embedding/reranking filtrés) — aucun nom
+        # codé en dur. `raw` permet l'erreur explicite « présent mais
+        # non générateur » (400) au lieu d'un 502 Ollama.
+        raw = local_llm.list_all_local_models(
             self.search.client, self.config.ollama_url
         )
-        model = local_llm.validate_model(model or self.config.model, available)
+        available = local_llm.generation_models(raw)
+        model = local_llm.validate_model(model or self.config.model, available, raw=raw)
 
         t0 = time.monotonic()
         result = self.search.search(question, mode=mode, top_k=top_k)
@@ -169,7 +180,57 @@ class AskService:
             retrieval_ms=retrieval_ms,
             generation_ms=generation_ms,
             latency_ms=retrieval_ms + generation_ms,
+            conversation_id=conversation_id,
         )
+        # Sauvegarde de la conversation (création implicite si conversation_id absent)
+        conversation_id = ask_result.conversation_id or conversation_id
+        # Création implicite d'une nouvelle conversation si store disponible et conversation_id absent
+        if conversation_id is None and self.store is not None:
+            conversation_id = self.store.create_conversation(question[:50])
+            ask_result = replace(ask_result, conversation_id=conversation_id)
+        if conversation_id is not None and self.store is not None:
+            # Unicité par id (AUTOINCREMENT) : le titre n'est JAMAIS une clé —
+            # la même question posée deux fois fait deux conversations
+            # distinctes (distinguées par id + date). Si l'id fourni n'existe
+            # plus (supprimé entre-temps, ex. autre onglet), création implicite
+            # plutôt qu'une erreur de clé étrangère (500).
+            if self.store.get_conversation(conversation_id) is None:
+                conversation_id = self.store.create_conversation(question[:50])
+            # Sauvegarde le message utilisateur
+            self.store.add_message(
+                conversation_id=conversation_id,
+                role="user",
+                text=question,
+            )
+            # Sauvegarde la réponse de l'assistant — id retourné pour la
+            # persistance ultérieure des métriques (RAGAS / question-metrics)
+            assistant_message_id = self.store.add_message(
+                conversation_id=conversation_id,
+                role="assistant",
+                text=ask_result.answer,
+                sources=[
+                    {
+                        "rank": s.rank,
+                        "chunk_id": s.chunk_id,
+                        "doc_id": s.doc_id,
+                        "circulaire_num": s.circulaire_num,
+                        "article_num": s.article_num,
+                        "page": s.page,
+                        "score": s.score,
+                    }
+                    for s in sources
+                ],
+                retrieval_ms=ask_result.retrieval_ms,
+                generation_ms=ask_result.generation_ms,
+                latency_ms=ask_result.latency_ms,
+                model=ask_result.model,
+                mode=ask_result.mode,
+            )
+            ask_result = replace(
+                ask_result,
+                conversation_id=conversation_id,
+                message_id=assistant_message_id,
+            )
         self._audit(ask_result)
         return ask_result
 

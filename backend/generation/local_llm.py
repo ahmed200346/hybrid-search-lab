@@ -1,6 +1,6 @@
 """Génération RAG locale — HybridSearch Lab.
 
-Appel du modèle local `qwen3:8b` (fallback `qwen3.5:4b`) via
+Appel du modèle local `qwen3.5:9b` (fallback `qwen-16k`, contexte 16k) via
 Ollama, avec le **prompt système RAG strict imposé par le protocole d'éthique des données** :
 réponses uniquement d'après le contexte, phrase de refus explicite,
 citations systématiques (circulaire/article + n° de chunk), aucune
@@ -13,7 +13,13 @@ Garde-fongs — **politique générique « local uniquement »** :
   (`list_local_models`), exposée par `GET /models` pour le frontend ;
 - les modèles **`:cloud` sont refusés durement** (double sécurité :
   filtrage à l'énumération + rejet nominal dans `validate_model`) ;
-- défaut et fallback recommandés : `qwen3:8b` puis `qwen3.5:4b` ;
+- les modèles **non générateurs** (embeddings / reranking — familles
+  `bge`, `*rerank*`, `*embed*`) sont **exclus de la liste de génération**
+  (`GET /models`) : Ollama les refuse en génération (502) — un `/ask`
+  direct avec de tels modèles renvoie un 400 explicite ;
+- défaut et fallback recommandés : `qwen3.5:9b` puis `qwen-16k` ;
+  la génération n'impose **aucun `num_ctx`** : le contexte par défaut
+  d'Ollama s'applique (zone mesurée 4062-4065 tokens sur cette machine) ;
 - aucun ré-entraînement, aucun appel réseau externe : Ollama localhost
   uniquement ;
 - ce module ne journalise rien (le log d'audit `logs/rag_queries.jsonl`
@@ -25,12 +31,13 @@ circulaire/décision, page et article — c'est cette étiquette que le
 modèle doit citer.
 
 Usage:
-    result = generate_answer(client, "qwen3:8b", question, hits)
+    result = generate_answer(client, "qwen3.5:9b", question, hits)
 """
 
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -42,11 +49,16 @@ if str(_ROOT / "backend" / "retrieval") not in sys.path:
     sys.path.insert(0, str(_ROOT / "backend" / "retrieval"))
 
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
-DEFAULT_MODEL = "qwen3:8b"
-FALLBACK_MODEL = "qwen3.5:4b"  # second modèle local (recommandé)
+DEFAULT_MODEL = "qwen3.5:9b"
+FALLBACK_MODEL = "qwen-16k"  # second modèle local (recommandé — contexte 16k)
 # Deux conventions réellement observées sur cette machine : « nom:cloud »
 # et « nom-XXb-cloud » (ex. gpt-oss:120b-cloud) — les deux sont refusées.
 CLOUD_SUFFIXES = (":cloud", "-cloud")
+# Modèles NON générateurs réellement observés sur cette machine (embeddings /
+# reranking) : présents dans /api/tags mais refusés par Ollama en génération.
+# Heuristique par sous-chaîne de nom, même philosophie que CLOUD_SUFFIXES
+# (conventions observées, pas de whitelist figée) — Tâche 9.1.
+NON_GENERATION_PATTERNS = ("bge", "rerank", "embed")
 
 # Prompt système OBLIGATOIRE — ne pas paraphraser.
 SYSTEM_PROMPT = """Tu es un assistant de recherche sur la réglementation bancaire tunisienne (BCT).
@@ -86,33 +98,63 @@ def is_cloud(model: str) -> bool:
     return any(name.endswith(suffix) for suffix in CLOUD_SUFFIXES)
 
 
+def is_non_generation(model: str) -> bool:
+    """Un modèle est non générateur (embedding / reranking) si son nom porte
+    une convention de sa famille (`bge`, `rerank`, `embed`)."""
+    name = model.strip().lower()
+    return any(p in name for p in NON_GENERATION_PATTERNS)
+
+
+def generation_models(names: Iterable[str]) -> list[str]:
+    """Filtre PUR : sous-ensemble « génération » (:cloud + non-générateurs exclus)."""
+    return [n for n in names if n and not is_cloud(n) and not is_non_generation(n)]
+
+
+def list_all_local_models(
+    client: httpx.Client, ollama_url: str = DEFAULT_OLLAMA_URL
+) -> list[str]:
+    """TOUS les modèles de l'Ollama LOCAL (brut, sans filtrage) — /api/tags."""
+    resp = client.get(f"{ollama_url}/api/tags")
+    resp.raise_for_status()
+    return [str(m.get("name", "")) for m in resp.json().get("models", [])]
+
+
 def list_local_models(
     client: httpx.Client, ollama_url: str = DEFAULT_OLLAMA_URL
 ) -> list[str]:
-    """Modèles de l'Ollama LOCAL, `:cloud` filtrés.
+    """Modèles de GÉNÉRATION de l'Ollama LOCAL : `:cloud` et non-générateurs filtrés.
 
     Source de vérité dynamique (`/api/tags`) : le lab fonctionne avec
     n'importe quel modèle pré-entraîné installé localement — aucun nom
-    codé en dur. Les modèles d'embedding (ex. bge-m3) peuvent apparaître :
-    Ollama les refusera en génération, mappé en 502 par l'API.
+    codé en dur. Les modèles d'embedding / reranking (ex. bge-m3,
+    bge-reranker-v2-m3) sont exclus : Ollama les refuse en génération
+    (502) — le dropdown Chat ne les propose plus (Tâche 9.1).
     """
-    resp = client.get(f"{ollama_url}/api/tags")
-    resp.raise_for_status()
-    names = [str(m.get("name", "")) for m in resp.json().get("models", [])]
-    return [n for n in names if n and not is_cloud(n)]
+    return generation_models(list_all_local_models(client, ollama_url))
 
 
-def validate_model(model: str, available: list[str] | None = None) -> str:
+def validate_model(
+    model: str,
+    available: list[str] | None = None,
+    raw: list[str] | None = None,
+) -> str:
     """Valide un modèle contre la politique locale.
 
     - suffixe `:cloud` : refusé systématiquement (double sécurité) ;
-    - `available` fourni (liste /api/tags) : le modèle doit y figurer ;
+    - `raw` fourni (TOUS les modèles /api/tags) : un modèle présent mais
+      non générateur (embedding/reranking) reçoit une erreur explicite ;
+    - `available` fourni (modèles de génération) : le modèle doit y figurer ;
     - sinon : seul le critère cloud s'applique (usage CLI/test).
     """
     if is_cloud(model):
         raise ValueError(
             f"modèle {model!r} refusé : convention cloud ({'/'.join(CLOUD_SUFFIXES)}) "
             "interite (Ollama local uniquement)"
+        )
+    if raw is not None and model in raw and is_non_generation(model):
+        raise ValueError(
+            f"modèle {model!r} refusé : modèle d'embedding/reranking — "
+            "la génération exige un modèle de génération (voir GET /models)"
         )
     if available is not None and model not in available:
         raise ValueError(
@@ -190,7 +232,9 @@ def generate_answer(
     body: dict[str, Any] = {
         "model": model,
         "stream": False,
-        "think": False,  # qwen3 : pas de bloc de raisonnement dans la réponse
+        "think": False,  # qwen3.x : pas de bloc de raisonnement dans la réponse
+        # Pas de num_ctx explicite : contexte par défaut d'Ollama (~4096 ;
+        # zone mesurée 4062-4065 sur cette machine) — choix assumé (9.1).
         "options": {"temperature": temperature, "num_predict": max_tokens},
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},

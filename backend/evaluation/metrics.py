@@ -17,6 +17,16 @@ protocole d'évaluation :
   ex. du protocole : relevant={1:2, 2:1, 3:0}, retrieved=[1,2,3,4,5]
   -> DCG = 2/log2(2) + 1/log2(3) + 0 = 2.63, IDCG identique -> NDCG = 1.0.
 
+Métriques complémentaires (additif, Phase 9 — formules gelées inchangées) :
+
+- **Precision@k** = |relevant ∩ top-k| / k ; ensemble `relevant` vide -> 0.0
+- **MRR@k**       = 1 / rang du premier résultat pertinent dans le top-k ;
+  aucun pertinent -> 0.0
+- **Hit Rate@k**  = 1 si >= 1 résultat pertinent dans le top-k, sinon 0 ;
+  ensemble `relevant` vide -> 0.0
+- **Courbes**     : `recall_curve` / `ndcg_curve` pour k ∈ {1, 3, 5, 10}
+  (profondeur de retrieval)
+
 Conventions des cas limites (documentées, testées) :
 - ensemble `relevant` vide -> Recall = 0.0 (cas dégénéré, absent du jeu gelé) ;
 - tous les scores 0 (ou aucun chunk noté récupéré) -> IDCG = 0 -> NDCG = 0.0 ;
@@ -28,6 +38,9 @@ Usage:
     from metrics import recall_at_k, ndcg_at_k
     recall_at_k({"c1", "c2"}, ["c1", "x", "c2"], k=5)        # -> 1.0
     ndcg_at_k({"c1": 2, "c2": 1}, ["c2", "c1"], k=5)         # -> ~0.86
+    precision_at_k({"c1", "c2"}, ["c1", "x", "c2"], k=5)     # -> 0.4
+    mrr_at_k({"c2"}, ["c1", "c2", "c3"], k=5)                 # -> 0.5
+    hit_rate_at_k({"c2"}, ["c1", "c3", "c4"], k=5)            # -> 0.0
 """
 
 from __future__ import annotations
@@ -96,6 +109,57 @@ def ndcg_at_k(
     if idcg == 0:
         return 0.0
     return dcg / idcg
+
+
+def precision_at_k(
+    relevant: Iterable[str], retrieved: Iterable[str], k: int = 5
+) -> float:
+    """|relevant ∩ top-k| / k — ensemble `relevant` vide -> 0.0 (dégénéré)."""
+    _check_k(k)
+    relevant_set = set(relevant)
+    if not relevant_set:
+        return 0.0
+    top_k = set(_clean_retrieved(retrieved)[:k])
+    return len(relevant_set & top_k) / k
+
+
+def mrr_at_k(relevant: Iterable[str], retrieved: Iterable[str], k: int = 5) -> float:
+    """1 / rang du premier résultat pertinent dans le top-k ; aucun -> 0.0."""
+    _check_k(k)
+    relevant_set = set(relevant)
+    for position, chunk_id in enumerate(_clean_retrieved(retrieved)[:k], start=1):
+        if chunk_id in relevant_set:
+            return 1.0 / position
+    return 0.0
+
+
+def hit_rate_at_k(
+    relevant: Iterable[str], retrieved: Iterable[str], k: int = 5
+) -> float:
+    """1 si >= 1 résultat pertinent dans le top-k, sinon 0 ; `relevant` vide -> 0.0."""
+    _check_k(k)
+    relevant_set = set(relevant)
+    return float(
+        any(chunk_id in relevant_set for chunk_id in _clean_retrieved(retrieved)[:k])
+    )
+
+
+def recall_curve(
+    relevant: Iterable[str],
+    retrieved: Iterable[str],
+    ks: tuple[int, ...] = (1, 3, 5, 10),
+) -> dict[int, float]:
+    """Recall@k pour plusieurs valeurs de k (profondeur de retrieval)."""
+    return {k: recall_at_k(relevant, retrieved, k=k) for k in ks}
+
+
+def ndcg_curve(
+    relevance_scores: Mapping[str, float],
+    retrieved: Sequence[str],
+    ks: tuple[int, ...] = (1, 3, 5, 10),
+) -> dict[int, float]:
+    """NDCG@k pour plusieurs valeurs de k (profondeur de retrieval)."""
+    return {k: ndcg_at_k(relevance_scores, retrieved, k=k) for k in ks}
 
 
 @dataclass(frozen=True)

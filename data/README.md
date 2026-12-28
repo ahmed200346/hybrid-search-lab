@@ -183,7 +183,7 @@ Audit du corpus (`raw/` + texte extrait `processed/pages.jsonl`, 212 pages) :
 | **PII — scan regex (212 pages)** | **0** téléphone, IBAN/RIB, carte bancaire, passeport/identifiant, adresse postale, personne privée (titre + nom). **3 emails** : boîte fonctionnelle BCT publiée aux articles 57/59 de `bct_2021_03` (déclarations des intermédiaires agréés) — pas une donnée privée |
 | **Noms de personnes** | Uniquement des **officiels publics en exercice** signant des textes officiels publiés : le Gouverneur (16 pages) et un prédécesseur (1 page en 2017). Données professionnelles publiques, proportionnées — pas d'anonymisation requise pour ce corpus public |
 | **Secrets** | 4 occurrences normatives (« secret professionnel », « mot de passe » comme facteur d'authentification) — **aucune valeur secrète**. Les seuils présents dans les textes sont publiés par la BCT |
-| **Logs & entraînement** | Le parser ne journalise que des comptes (doc/pages/caractères), jamais le texte des pages ; **aucun ré-entraînement** — modèles pré-entraînés uniquement (bge-m3, qwen3:8b) |
+| **Logs & entraînement** | Le parser ne journalise que des comptes (doc/pages/caractères), jamais le texte des pages ; **aucun ré-entraînement** — modèles pré-entraînés uniquement (bge-m3, qwen3.5:9b) |
 | **Biais de représentation** | Source unique = le régulateur BCT : pas de diversité d'opinions ni de sources concurrentes. Limite documentée ; le frontend affiche le badge/disclaimer « outil pédagogique — pas un avis juridique » |
 
 > [!IMPORTANT]

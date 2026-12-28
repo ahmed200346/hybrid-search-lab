@@ -6,6 +6,7 @@ Aucun service réel requis.
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -75,30 +76,94 @@ def _point(chunk_id: str, text: str, score: float) -> dict[str, Any]:
 
 def _mock_client(fail_query: bool = False) -> httpx.Client:
     def handler(request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        if path == "/api/embeddings":
-            return httpx.Response(200, json={"embedding": [0.1, 0.2, 0.3, 0.4]})
-        if path == "/collections/bct_chunks":
-            return httpx.Response(200, json={"result": {"points_count": 2}})
-        if path == "/collections/bct_chunks/points/query":
-            limit = json.loads(request.content)["limit"]
-            assert 1 <= limit <= 50
-            main.app.state.query_limits = getattr(main.app.state, "query_limits", [])
-            main.app.state.query_limits.append(limit)
-            if fail_query:
-                return httpx.Response(500, json={"error": "boom"})
-            return httpx.Response(
-                200,
-                json={
-                    "result": {
-                        "points": [
-                            _point("c2", TEXT_C2, 0.70),
-                            _point("c1", TEXT_C1, 0.60),
-                        ]
-                    }
-                },
-            )
-        raise AssertionError(f"chemin inattendu : {path}")
+        port = request.url.port
+        host = request.url.host
+        # Reranker sur 8081 : réponse vide OK pour le healthcheck
+        if port == 8081 and host in ("127.0.0.1", "localhost"):
+            if request.url.path == "/v1/rerank":
+                return httpx.Response(200, json={"results": []})
+            raise AssertionError(f"chemin reranker inattendu : {request.url.path}")
+        # Ollama ou Qdrant
+        if port in (11434, 6333):
+            path = request.url.path
+            if path == "/api/embeddings":
+                return httpx.Response(200, json={"embedding": [0.1, 0.2, 0.3, 0.4]})
+            if path == "/collections/bct_chunks":
+                return httpx.Response(200, json={"result": {"points_count": 2}})
+            if path == "/collections/bct_chunks/points/query":
+                limit = json.loads(request.content)["limit"]
+                assert 1 <= limit <= 50
+                main.app.state.query_limits = getattr(
+                    main.app.state, "query_limits", []
+                )
+                main.app.state.query_limits.append(limit)
+                if fail_query:
+                    return httpx.Response(500, json={"error": "boom"})
+                return httpx.Response(
+                    200,
+                    json={
+                        "result": {
+                            "points": [
+                                _point("c2", TEXT_C2, 0.70),
+                                _point("c1", TEXT_C1, 0.60),
+                            ]
+                        }
+                    },
+                )
+            raise AssertionError(f"chemin inattendu : {path}")
+        raise AssertionError(f"hôte/port inattendu : {host}:{port}")
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def _mock_client_with_reranker(
+    rerank_results: list[dict] | None = None,
+) -> httpx.Client:
+    """Mock unifié : Ollama/Qdrant sur 11434/6333, reranker sur 8081."""
+    if rerank_results is None:
+        # llama-server renvoie des LOGITS BRUTS — reranker.py les normalise
+        # via sigmoid en [0,1]. Le mock simule donc les logits correspondant
+        # aux scores finaux 0.95 / 0.30 (logit(p) = ln(p / (1-p))).
+        rerank_results = [
+            {"index": 0, "relevance_score": math.log(0.95 / 0.05)},
+            {"index": 1, "relevance_score": math.log(0.30 / 0.70)},
+        ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        port = request.url.port
+        host = request.url.host
+        # Ollama ou Qdrant
+        if port in (11434, 6333):
+            path = request.url.path
+            if path == "/api/embeddings":
+                return httpx.Response(200, json={"embedding": [0.1, 0.2, 0.3, 0.4]})
+            if path == "/collections/bct_chunks":
+                return httpx.Response(200, json={"result": {"points_count": 2}})
+            if path == "/collections/bct_chunks/points/query":
+                limit = json.loads(request.content)["limit"]
+                assert 1 <= limit <= 50
+                main.app.state.query_limits = getattr(
+                    main.app.state, "query_limits", []
+                )
+                main.app.state.query_limits.append(limit)
+                return httpx.Response(
+                    200,
+                    json={
+                        "result": {
+                            "points": [
+                                _point("c2", TEXT_C2, 0.70),
+                                _point("c1", TEXT_C1, 0.60),
+                            ]
+                        }
+                    },
+                )
+            raise AssertionError(f"chemin inattendu : {path}")
+        # Reranker sur 8081
+        if port == 8081 and host in ("127.0.0.1", "localhost"):
+            if request.url.path == "/v1/rerank":
+                return httpx.Response(200, json={"results": rerank_results})
+            raise AssertionError(f"chemin reranker inattendu : {request.url.path}")
+        raise AssertionError(f"hôte/port inattendu : {host}:{port}")
 
     return httpx.Client(transport=httpx.MockTransport(handler))
 
@@ -109,6 +174,21 @@ def _client(fail_query: bool = False) -> TestClient:
         config=SearchConfig(bm25_index=Path("inert.json")),
     )
     service._sparse_index = MINI_INDEX  # court-circuite le chargement JSON
+    main.app.state.service = service
+    return TestClient(main.app)
+
+
+def _client_with_reranker(
+    rerank_results: list[dict] | None = None,
+) -> TestClient:
+    service = SearchService(
+        client=_mock_client_with_reranker(rerank_results),
+        config=SearchConfig(
+            bm25_index=Path("inert.json"),
+            reranker_url="http://127.0.0.1:8081",
+        ),
+    )
+    service._sparse_index = MINI_INDEX
     main.app.state.service = service
     return TestClient(main.app)
 
@@ -217,3 +297,69 @@ def test_service_rejects_invalid_inputs_directly():
         service.search("", mode="hybrid")
     with pytest.raises(ValueError):
         service.search("x", mode="hybrid", top_k=0)
+
+
+def test_search_hybrid_rerank_reorders_by_cross_encoder():
+    """hybrid_rerank fusionne RRF puis réordonne par score cross-encoder."""
+    resp = _client_with_reranker().post(
+        "/search", json={"query": "blanchiment", "mode": "hybrid_rerank", "top_k": 5}
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["mode"] == "hybrid_rerank"
+    # Logits bruts → sigmoid [0,1] : c1 (0.95) devant c2 (0.30)
+    assert body["results"][0]["chunk_id"] == "c1"
+    assert body["results"][0]["rerank_score"] == pytest.approx(0.95)
+    assert body["results"][1]["chunk_id"] == "c2"
+    assert body["results"][1]["rerank_score"] == pytest.approx(0.30)
+    # Le score RRF original est conservé dans le champ score... non : dans hybrid_rerank,
+    # le champ score est remplacé par rerank_score. Vérifier que rerank_score est présent.
+    assert "rerank_score" in body["results"][0]
+
+
+def test_search_hybrid_rerank_down_maps_to_502():
+    """Reranker indisponible → 502 explicite, pas de fallback silencieux."""
+
+    def reranker_down(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "reranker down"})
+
+    def unified_handler(request: httpx.Request) -> httpx.Response:
+        port = request.url.port
+        host = request.url.host
+        if port in (11434, 6333):
+            path = request.url.path
+            if path == "/api/embeddings":
+                return httpx.Response(200, json={"embedding": [0.1, 0.2, 0.3, 0.4]})
+            if path == "/collections/bct_chunks":
+                return httpx.Response(200, json={"result": {"points_count": 2}})
+            if path == "/collections/bct_chunks/points/query":
+                return httpx.Response(
+                    200,
+                    json={
+                        "result": {
+                            "points": [
+                                _point("c2", TEXT_C2, 0.70),
+                                _point("c1", TEXT_C1, 0.60),
+                            ]
+                        }
+                    },
+                )
+            raise AssertionError(f"chemin inattendu : {path}")
+        if port == 8081 and host in ("127.0.0.1", "localhost"):
+            return reranker_down(request)
+        raise AssertionError(f"hôte/port inattendu : {host}:{port}")
+
+    service = SearchService(
+        client=httpx.Client(transport=httpx.MockTransport(unified_handler)),
+        config=SearchConfig(
+            bm25_index=Path("inert.json"),
+            reranker_url="http://127.0.0.1:8081",
+        ),
+    )
+    service._sparse_index = MINI_INDEX
+    main.app.state.service = service
+    resp = TestClient(main.app).post(
+        "/search", json={"query": "blanchiment", "mode": "hybrid_rerank"}
+    )
+    assert resp.status_code == 502
+    assert "échec" in resp.json()["detail"].lower()

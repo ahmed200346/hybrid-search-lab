@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <i>Requêtes Playground attendues · 9 questions Chat RAG avec réponses de référence vérifiées dans le corpus · test de refus · contrôle du Benchmark — à poser aux deux modèles qwen (qwen3:8b et qwen3.5:4b).</i>
+  <i>Requêtes Playground attendues · 9 questions Chat RAG avec réponses de référence vérifiées dans le corpus · test de refus · contrôle du Benchmark — à poser aux deux modèles qwen (qwen3.5:9b et qwen-16k:latest).</i>
 </p>
 
 ---
@@ -25,7 +25,7 @@ Ce dossier contient le **jeu de test manuel** du projet : tout utilisateur (jury
 1. Démarrer les services (Ollama, Qdrant, backend uvicorn, frontend Vite — commandes dans [`QUESTIONS_TEST_MANUEL.md`](QUESTIONS_TEST_MANUEL.md) §0 ou le [README racine](../README.md) §Installation) ;
 2. Ouvrir **http://localhost:5173** ;
 3. **Playground** : saisir les 2 requêtes, comparer les 3 colonnes aux résultats attendus ;
-4. **Chat RAG** : poser chaque question aux **DEUX modèles qwen** (`qwen3:8b` puis `qwen3.5:4b`), vérifier les faits clés et la source citée pour chaque réponse ;
+4. **Chat RAG** : poser chaque question aux **DEUX modèles qwen** (`qwen3.5:9b` puis `qwen-16k:latest`), vérifier les faits clés et la source citée pour chaque réponse ;
 5. **Benchmark** : lancer l'évaluation du jeu gelé, comparer aux chiffres publiés.
 
 ## ⚖️ Règles de lecture

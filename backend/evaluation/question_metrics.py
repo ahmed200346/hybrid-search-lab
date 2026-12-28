@@ -31,6 +31,7 @@ if str(_ROOT / "backend" / "evaluation") not in sys.path:
     sys.path.insert(0, str(_ROOT / "backend" / "evaluation"))
 
 import metrics  # noqa: E402
+from metrics import hit_rate_at_k, mrr_at_k, precision_at_k  # noqa: E402
 from evaluate_service import (  # noqa: E402
     DEFAULT_GT,
     DEFAULT_GT_SET_B,
@@ -69,6 +70,9 @@ class QuestionMetricsResult:
     k: int = K
     recall_at_5: float | None = None
     ndcg_at_5: float | None = None
+    precision_at_5: float | None = None
+    mrr_at_5: float | None = None
+    hit_rate_at_5: float | None = None
     relevant_chunks: list[str] | None = None
     retrieved_chunk_ids: list[str] | None = None
     duration_s: float = 0.0
@@ -152,6 +156,7 @@ class QuestionMetricsService:
             "relevance_scores": match.relevance_scores,
         }
         m = metrics.evaluate_question(gt_row, retrieved, k=K)
+        relevant_chunks_list = [str(c) for c in match.relevant_chunks]
         return QuestionMetricsResult(
             matched=True,
             question_id=match.question_id,
@@ -161,6 +166,11 @@ class QuestionMetricsService:
             k=K,
             recall_at_5=round(m.recall, 4),
             ndcg_at_5=round(m.ndcg, 4),
+            precision_at_5=round(
+                precision_at_k(relevant_chunks_list, retrieved, k=K), 4
+            ),
+            mrr_at_5=round(mrr_at_k(relevant_chunks_list, retrieved, k=K), 4),
+            hit_rate_at_5=round(hit_rate_at_k(relevant_chunks_list, retrieved, k=K), 4),
             relevant_chunks=match.relevant_chunks,
             retrieved_chunk_ids=list(retrieved),
             duration_s=round(time.monotonic() - t0, 2),

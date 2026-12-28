@@ -8,7 +8,7 @@
 
 <p align="center">
   <b>Du PDF réglementaire validé à la recherche hybride et au RAG local — pipeline complet, API et évaluation</b><br/>
-  <i>Ingestion, double indexation (dense + sparse), fusion RRF, génération RAG citée, métriques gelées et significativité — 125 tests unitaires (services mockés)</i>
+  <i>Ingestion, double indexation (dense + sparse), fusion RRF, génération RAG citée, métriques gelées et significativité — 181 tests unitaires (services mockés)</i>
 </p>
 
 > [!NOTE]
@@ -56,17 +56,18 @@
 | `retrieval/reindex.py` | **Réindexation complète idempotente** dense+sparse + purge des points Qdrant obsolètes |
 | `retrieval/query_cli.py` | **CLI de test** : même requête → top-5 dense (Qdrant) vs sparse (BM25), sanity check visuel |
 | `retrieval/hybrid.py` | **Fusion hybride RRF** pondérée (module pur, sans I/O) : plusieurs classements → un classement fusionné |
-| `api/search_service.py` | **Orchestration requête** : dense (Ollama+Qdrant) / sparse (BM25) / hybrid (RRF), découplée de FastAPI |
-| `api/main.py` | **API FastAPI** : `POST /search` + `POST /ask` + `POST /ingest` + `POST /evaluate` + `GET /models` + `GET /health`, Swagger `/docs` |
+| `api/search_service.py` | **Orchestration requête** : dense (Ollama+Qdrant) / sparse (BM25) / hybrid (RRF) / hybrid_rerank (RRF + cross-encoder), découplée de FastAPI |
+| `api/main.py` | **API FastAPI** : `POST /search` + `POST /ask` + `POST /ingest` + `POST /evaluate` + `GET /models` + `GET /health` + `GET/POST/PUT/DELETE /conversations*`, Swagger `/docs` |
 | `api/ingest_service.py` | **Pipeline d'ingestion upload** : validation → parsing → chunking (PII block) → schéma → double indexation, traçabilité sha256 |
-| `api/ask_service.py` | **Service RAG `/ask`** : retrieval → contexte → génération + sources + latences + log d'audit `rag_queries.jsonl` (rétention 30 j) |
+| `api/ask_service.py` | **Service RAG `/ask`** : retrieval → contexte → génération + sources + latences + log d'audit `rag_queries.jsonl` (rétention 30 j) + persistance conversations SQLite |
+| `api/conversation_store.py` | **Persistance des conversations** : CRUD SQLite (conversations + messages), schéma `database/conversations.db`, indépendant du corpus BCT ; **métriques persistées** (colonne `metrics` JSON — RAGAS / question-metrics, migration `ALTER TABLE` automatique) |
 | `generation/local_llm.py` | **Génération RAG locale** : prompt système strict, politique générique « modèle local au choix » (`:cloud`/`-cloud` refusés), contexte citable [S\<n\>] |
-| `evaluation/metrics.py` | **Métriques Recall@5 / NDCG@5** (module pur, formules figées, gains linéaires 0/1/2) |
+| `evaluation/metrics.py` | **Métriques Recall@5 / NDCG@5 + Precision@5 / MRR@5 / Hit Rate@5** (module pur, formules gelées inchangées, métriques complémentaires additives Phase 9.3) + latence ms par requête (Phase 9.4) |
 | `evaluation/evaluate_service.py` | **Service `/evaluate`** : jeu gelé (ou validation B) × 3 modes → métriques par question → agrégat macro mode × catégorie → CSV + summary MD |
 | `evaluation/significance.py` | **Significativité** : IC 95 % bootstrap 1000 questions (seed 42) + Wilcoxon paired (α=0,05) — module pur |
 | `evaluation/jalon5_report.py` | **Runner des tableaux finaux** : lit les CSV détaillés → `statistical_tests.json` + summary tables enrichies |
-| `evaluation/ragas_report.py` | **Complément RAGAS** (génération) : faithfulness / answer-relevancy, judge qwen3:8b local, 0 télémétrie |
-| `evaluation/question_metrics.py` | **Métriques de retrieval par question** (`/question-metrics`) : Recall@5 / NDCG@5 réels si la question correspond au jeu gelé ou au set B (k=5 figé, normalisation conservatrice) |
+| `evaluation/ragas_report.py` | **Complément RAGAS** (génération) : faithfulness / answer-relevancy, judge local (défaut **qwen3.5:9b** `reasoning=False` — run publié : qwen3:8b ; override `HSL_RAGAS_JUDGE_MODEL`), 0 télémétrie |
+| `evaluation/question_metrics.py` | **Métriques de retrieval par question** (`/question-metrics`) : Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5 + latency_ms réels si la question correspond au jeu gelé ou au set B (k=5 figé, normalisation conservatrice) |
 | `evaluation/answer_metrics.py` | **RAGAS par réponse** (`/evaluate-answer`) : faithfulness / answer-relevancy d'un triple (question, réponse, contextes) — juge local, à la demande |
 
 ## 🧰 Outils utilisés
@@ -77,12 +78,12 @@
 | **PyMuPDF** (`fitz`) | Ouverture des PDF, `get_text()` page par page, statistiques d'extractibilité du gate | `validate_corpus.py`, `pdf_parser.py` | `1.24.12` — sans stubs typés (`mypy --ignore-missing-imports`) |
 | **Pydantic** | Schéma formel du chunk + invariants re-vérifiés à chaque chargement (dense, sparse, reindex) | `chunk_schema.py` (+ consommateurs) | `2.10.4` |
 | **httpx** (REST) | Client HTTP vers Ollama et Qdrant ; `MockTransport` pour les tests sans réseau. Le client qdrant natif est écarté (DLL bloquées par Windows Defender) | `dense.py`, `reindex.py`, `query_cli.py`, services API | présent dans le venv |
-| **Ollama** (service local) | **bge-m3** transforme chaque chunk/requête en vecteur 1024 dims ; un **modèle local au choix** (défaut qwen3:8b) génère les réponses RAG | indexation dense, `/search`, `/ask`, `/models`, `local_llm.py` | `ollama serve` → `localhost:11434` ; modèles `:cloud` **et** `-cloud` refusés |
+| **Ollama** (service local) | **bge-m3** transforme chaque chunk/requête en vecteur 1024 dims ; un **modèle local au choix** (défaut qwen3.5:9b) génère les réponses RAG | indexation dense, `/search`, `/ask`, `/models`, `local_llm.py` | `ollama serve` → `localhost:11434` ; modèles `:cloud` **et** `-cloud` refusés |
 | **Qdrant** (serveur WSL) | Moteur vectoriel dense : collection `bct_chunks` (1024, Cosine), dashboard, scroll/delete pour la synchro | `dense.py`, `reindex.py`, `query_cli.py` | `v1.20.4` sur `localhost:6333`, stockage `data/qdrant` |
 | **rank_bm25** (`BM25Okapi`) | Scoring lexical BM25 sur les tokens normalisés FR des chunks | `sparse.py`, `reindex.py`, `query_cli.py` | `0.2.2` |
 | **FastAPI + uvicorn** | API HTTP (6 endpoints), schéma OpenAPI natif (Swagger `/docs`), services injectables en test | `api/` | `fastapi 0.115.6`, `uvicorn 0.34.0` |
 | **ragas + langchain-ollama** | Métriques de génération (faithfulness / answer-relevancy) avec juge LLM local — 0 télémétrie | `ragas_report.py` | `ragas 0.4.4`, `langchain-ollama 1.2.0` |
-| **pytest** (+ `TestClient`) | Suite unitaire (fonctions pures + transports mockés + endpoints FastAPI, aucun service requis) | `tests/unit/` (**125 tests**) | `pytest 8.3.4` — `python -m pytest tests/unit -q` |
+| **pytest** (+ `TestClient`) | Suite unitaire (fonctions pures + transports mockés + endpoints FastAPI — le test `/health` interroge Qdrant live) | `tests/unit/` (**181 tests**) | `pytest 8.3.4` — `python -m pytest tests/unit -q` |
 | **ruff / black / mypy** | Gates qualité statique (lint, formatage, types) | Tous les `.py` | `ruff 0.8.1`, `black 24.10.0`, `mypy 1.13.0` |
 
 > [!IMPORTANT]
@@ -261,7 +262,7 @@ Vérification sur données réelles (fusion des top-10 des requêtes de sanity c
 ### 🔄 Flux
 
 ```
-POST /search {"query": "...", "mode": "dense|sparse|hybrid", "top_k": 5}
+POST /search {"query": "...", "mode": "dense|sparse|hybrid|hybrid_rerank", "top_k": 5}
    → SearchService (backend/api/search_service.py, découplé de FastAPI)
        dense  : bge-m3 (Ollama) → /points/query Qdrant
        sparse : BM25 local (index chargé à la demande, hits score 0 exclus)
@@ -275,7 +276,7 @@ POST /search {"query": "...", "mode": "dense|sparse|hybrid", "top_k": 5}
 
 Décisions de conception :
 
-- **Troncature `top_k` propre** : la fusion hybrid interne utilise les deux top-K complets, mais la réponse est tronquée à `top_k` dans les 3 modes (contrat uniforme pour Swagger et l'évaluation).
+- **Troncature `top_k` propre** : la fusion hybrid interne utilise les deux top-K complets, mais la réponse est tronquée à `top_k` dans les 4 modes (contrat uniforme pour Swagger et l'évaluation).
 - **Bruit BM25 filtré au niveau service** : les hits à score 0 (aucun terme matché) ne sont pas retournés — l'index garde son comportement brut.
 - **Un seul appel Ollama par requête hybrid** (points Qdrant réutilisés pour la conversion en hits).
 - **Aucune persistance** des requêtes/résultats (l'audit `rag_queries.jsonl` concerne `/ask`, pas `/search`) ; erreurs Qdrant/Ollama → 502, jamais de fallback silencieux.
@@ -329,7 +330,7 @@ question + hits /search (n'importe quel mode)
 
 Garde-fongs — **politique générique « local uniquement »** :
 
-- **Tout modèle de l'Ollama local est sélectionnable** (aucun nom codé en dur — llama3, mistral, etc. fonctionnent s'ils sont installés) ; la liste dynamique vient de `/api/tags` (`list_local_models`) et est exposée par **`GET /models`** (source du dropdown Chat RAG).
+- **Tout modèle de l'Ollama local est sélectionnable** (aucun nom codé en dur — llama3, mistral, etc. fonctionnent s'ils sont installés) ; la liste dynamique vient de `/api/tags` (`list_local_models`) et est exposée par **`GET /models`** (source du dropdown Chat RAG). Les modèles **non générateurs** (embedding/reranking — familles `bge`, `*rerank*`, `*embed*`) et `:cloud` en sont exclus (Tâche 9.1) : `GET /models` ne liste que les modèles de génération ; un `/ask` direct avec un modèle non générateur renvoie un **400 explicite** « embedding/reranking » (au lieu du 502 documenté auparavant). Défaut `qwen3.5:9b` + fallback `qwen-16k` (contexte 16k) ; la génération n'impose **aucun `num_ctx`** — contexte par défaut d'Ollama (zone mesurée 4062-4065 tokens).
 - **Conventions cloud refusées durement** : suffixes `:cloud` **et** `-cloud` (les DEUX conventions réellement observées sur la machine, ex. `gpt-oss:120b-cloud`) — double sécurité : filtrage à l'énumération + rejet nominal dans `validate_model`.
 - **Pas de contexte → refus immédiat** : sans passage, pas d'appel modèle, la phrase stricte « Je ne trouve pas cette information dans le corpus BCT fourni. » est renvoyée telle quelle.
 - Module **sans journalisation** : le log d'audit `logs/rag_queries.jsonl` est côté endpoint (`/ask`).
@@ -344,8 +345,8 @@ Garde-fongs — **politique générique « local uniquement »** :
 ### 🔄 Flux
 
 ```
-POST /ask {"question": "...", "mode": "dense|sparse|hybrid", "top_k": 3,
-           "model": "<nom d'un modèle de GET /models>"}  ← défaut qwen3:8b
+POST /ask {"question": "...", "mode": "dense|sparse|hybrid|hybrid_rerank", "top_k": 3,
+           "model": "<nom d'un modèle de GET /models>"}  ← défaut qwen3.5:9b
    → AskService (backend/api/ask_service.py)
        1. retrieval   : SearchService.search (mode au choix)      → retrieval_ms
        2. contexte    : hits → passages étiquetés [S<n>]
@@ -430,10 +431,12 @@ Run endpoint réel : `POST /evaluate {"dataset": "frozen"}` → 200 en **76 s** 
 
 Deux endpoints compagnons alimentent les métriques **par réponse** de l'interface chat :
 
-- **`POST /question-metrics`** `{"question", "mode"}` → **Recall@5 / NDCG@5 réels** si la question correspond (normalisation conservatrice, pas de fuzzy) à une question du jeu gelé `eval/v1.2` (36q) ou du set B (17q) : rejoue le retrieval en **k=5 figé** + `metrics.evaluate_question`, vérités terrain en **lecture seule** (gel intact). Sans correspondance → `matched: false` (« hors jeu » — honnête). `question_metrics.py` — search_fn injectée (testable sans index).
-- **`POST /evaluate-answer`** `{"question", "answer", "source_chunk_ids"}` → **RAGAS à la demande** sur une réponse : faithfulness + answer-relevancy (chemin canonique ragas 0.4.4, juge local qwen3:8b + embeddings bge-m3 — **coût mesuré ~100-380 s**, d'où l'appel au clic). NaN → retry unique puis null honnête (jamais d'imputation) ; refus stricts non évalués (pas de contexte). `answer_metrics.py` — runner injectable (testable sans ragas/Ollama).
+- **`POST /question-metrics`** `{"question", "mode"}` → **Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5 + latency_ms réels** si la question correspond (normalisation conservatrice, pas de fuzzy) à une question du jeu gelé `eval/v1.2` (36q) ou du set B (17q) : rejoue le retrieval en **k=5 figé** + `metrics.evaluate_question`, vérités terrain en **lecture seule** (gel intact). Sans correspondance → `matched: false` (« hors jeu » — honnête). `question_metrics.py` — search_fn injectée (testable sans index).
+- **`POST /evaluate-answer`** `{"question", "answer", "source_chunk_ids"}` → **RAGAS à la demande** sur une réponse : faithfulness + answer-relevancy (chemin canonique ragas 0.4.4, juge local — défaut **qwen3.5:9b** `reasoning=False` — + embeddings bge-m3 — **coût mesuré ~2-5 min**, timeouts explicites 600 s / `num_predict` 8192 / `RunConfig(timeout=600)` : réponses longues × juge 9b = 4-5k tokens). La **VRAM est libérée avant l'évaluation** (`release_generation_models` : le modèle de chat est déchargé s'il diffère du juge ; si chat == juge, l'instance est réutilisée). Le juge 2b (~45-90 s) a été **écarté** : ~20-30 % d'échecs de conformité JSON mesurés — A/B sur entrée identique : faithfulness 0,70 (2b) vs **0,875 (9b)** ; override `HSL_RAGAS_JUDGE_MODEL`. NaN → retry unique puis null honnête (jamais d'imputation) ; refus stricts non évalués (pas de contexte). `answer_metrics.py` — runner injectable (testable sans ragas/Ollama).
+- **`POST /conversations/{conv_id}/messages/{message_id}/metrics`** `{"ragas"?, "q_metrics"?, "retrieval_judged"?}` → **persistance des métriques** (204, fusion clé par clé — l'une n'écrase pas l'autre ; **contrainte : les évaluations ÉCHOUÉES ne sont jamais persistées** — `ragas` à `faithfulness` nulle filtré, idem `retrieval_judged` à `precision_at_k` nulle ; 404 message introuvable/autre conversation, 400 vide). `POST /ask` renvoie `message_id` (id DB de l'assistant) → le frontend enregistre RAGAS, question-metrics et retrieval jugé au calcul → **rechargement de page sans relance** de l'évaluation (juge 2-5 min). Colonne `metrics` JSON + migration automatique (`database/README.md`).
+- **`POST /evaluate-retrieval`** `{"question", "source_chunk_ids"}` → **métriques de retrieval à la demande** — juge LLM (`qwen3.5:9b` — même juge que RAGAS, override `HSL_RAGAS_JUDGE_MODEL`) + embeddings `bge-m3` : verdicts de pertinence par chunk 0/1/2 (JSON contraint par grammaire `format="json"`, `think=false`, timeout 600 s, `num_ctx=32768`) + similarité cosinus → métriques normalisées [0,1] (precision@k, hit@k, MRR@k, NDCG@k gradé, similarité moy/max). **Recall@k non calculé** (exige la vérité terrain complète — omission consignée, jamais imputée). Pour les questions hors jeu gelé. Persisté via l'endpoint metrics (clé `retrieval_judged` — les échecs ne sont pas persistés). `retrieval_judge.py` — runner/service injectables (testables sans Ollama).
 
-12 tests unitaires (total **125 passed**) : métriques recalculées à la main, normalisation, retry NaN, 502, contexte manquant. Vérification réelle : Q019 (texte exact, hybrid) → `matched, R@5 1.0, NDCG 0.922, k=5` — **identique à `results_detailed.csv`** (retrieval déterministe).
+12 tests unitaires (total **148 passed**) : métriques recalculées à la main (Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5, latence ms), normalisation, retry NaN, 502, contexte manquant, reranker (MockTransport). Vérification réelle : Q019 (texte exact, hybrid) → `matched, R@5 1.0, NDCG 0.922, k=5` — **identique à `results_detailed.csv`** (retrieval déterministe).
 
 ---
 

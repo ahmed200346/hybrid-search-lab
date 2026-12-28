@@ -20,12 +20,12 @@ docker run -d --name qdrant-hybridsearch -p 6333:6333 -p 6334:6334 -v ./data/qdr
 cd frontend ; npm run dev
 ```
 
-→ Ouvrir **http://localhost:5173**. La barre de statut doit afficher : API OK · Qdrant **212 points** · modèles locaux listés (qwen3:8b, qwen3.5:4b, bge-m3).
+→ Ouvrir **http://localhost:5173**. La barre de statut doit afficher : API OK · Qdrant **212 points** · modèles de génération listés (qwen3.5:9b, qwen-16k:latest, gemma4:e2b — embedding/reranker filtrés depuis la Tâche 9.1).
 
 > [!NOTE]
-> Latence attendue : ~20-50 s par réponse du Chat (qwen3:8b local, warm-up inclus). Le dropdown propose aussi **bge-m3** : le sélectionner échoue en 502 (modèle d'embedding — Ollama refuse la génération ; limite documentée, pas un bug).
+> Latence attendue : ~20-50 s par réponse du Chat (qwen3.5:9b local, warm-up inclus). Le dropdown ne liste **que les modèles de génération** : bge-m3 / bge-reranker sont filtrés (Tâche 9.1) — l'ancien échec 502 par sélection n'est plus atteignable ; un `/ask` direct avec de tels modèles renvoie un 400 explicite.
 >
-> **Test double modèle** : chaque question du Chat RAG est posée aux **DEUX modèles qwen** — `qwen3:8b` (défaut) puis `qwen3.5:4b` (prérequis : `ollama pull qwen3.5:4b`) — et les deux réponses sont comparées aux faits clés ci-dessous. Les réponses seront **proches, pas exactes** : le LLM reformule, c'est normal et attendu.
+> **Test double modèle** : chaque question du Chat RAG est posée aux **DEUX modèles qwen** — `qwen3.5:9b` (défaut) puis `qwen-16k:latest` (prérequis : `ollama pull qwen-16k`) — et les deux réponses sont comparées aux faits clés ci-dessous. Les réponses seront **proches, pas exactes** : le LLM reformule, c'est normal et attendu.
 
 ---
 
@@ -51,10 +51,10 @@ Saisir : **`TUNIBOR contributions sous-jacentes cotations`**
 
 ## 2. Chat RAG — questions avec réponses de référence
 
-Mode **hybrid** (défaut), top-k 3. **Pour chaque question, tester les DEUX modèles qwen** (qwen3:8b puis qwen3.5:4b dans le dropdown) et vérifier pour chacun : (a) les **faits clés** ci-dessous, (b) la **source citée** (circulaire / article / page), (c) la présence du **badge** pédagogique et des **latences**. Les deux réponses doivent être **proches entre elles** et de la référence — jamais identiques mot à mot (reformulation du LLM).
+Mode **hybrid** (défaut), top-k 3. **Pour chaque question, tester les DEUX modèles qwen** (qwen3.5:9b puis qwen-16k:latest dans le dropdown) et vérifier pour chacun : (a) les **faits clés** ci-dessous, (b) la **source citée** (circulaire / article / page), (c) la présence du **badge** pédagogique et des **latences**. Les deux réponses doivent être **proches entre elles** et de la référence — jamais identiques mot à mot (reformulation du LLM).
 
 > [!TIP]
-> Chaque réponse affiche aussi ses **métriques par réponse** : chip « 📊 Q0xx · Recall@5 / NDCG@5 » quand la question appartient au jeu gelé (Q019, Q005, Q032 — textes exacts = puces suggérées ; les chiffres doivent correspondre aux artefacts `eval/`), couverture des citations « 🔗 n/n sources », et bouton « 🧮 Évaluer la réponse » → RAGAS à la demande (juge local qwen3:8b, ~2-3 min). Les questions hors jeu affichent « pas de vérité terrain » — honnête.
+> Chaque réponse affiche aussi ses **métriques par réponse** : chip « 📊 Q0xx · Recall@5 / NDCG@5 » quand la question appartient au jeu gelé (Q019, Q005, Q032 — textes exacts = puces suggérées ; les chiffres doivent correspondre aux artefacts `eval/`), couverture des citations « 🔗 n/n sources », et bouton « 🧮 Évaluer la réponse » → RAGAS à la demande (juge local qwen3.5:9b, ~2-5 min). Les questions hors jeu affichent « pas de vérité terrain » — honnête.
 
 ### 2.1 — « À quelle heure le TUNIBOR est-il publié chaque jour ouvré ? » *(mots-clés)*
 
@@ -126,7 +126,7 @@ Ces chiffres sont ceux des artefacts `eval/summary_table.md` / `summary_table_se
 |---|---|---|
 | 1.1 | Playground sémantique | dense et sparse divergent ; hybrid tranche `bct_2018_09` (rangs visibles) |
 | 1.2 | Playground mots-clés | 3 modes convergent `bct_2018_12_p009_c000` |
-| 2.1-2.8 | Chat RAG × 2 modèles | faits clés présents pour **qwen3:8b ET qwen3.5:4b** (réponses proches) + source citée cohérente + badge/latences affichés |
+| 2.1-2.8 | Chat RAG × 2 modèles | faits clés présents pour **qwen3.5:9b ET qwen-16k:latest** (réponses proches) + source citée cohérente + badge/latences affichés |
 | 2.9 | Refus hors corpus | refus strict, pas d'invention |
 | 3 | Benchmark | chiffres = tableaux ci-dessus (±0,001) |
 

@@ -32,9 +32,10 @@ for _p in (_ROOT / "backend" / "retrieval", _ROOT / "backend" / "ingestion"):
 
 import dense  # noqa: E402
 import hybrid  # noqa: E402
+import reranker  # noqa: E402
 import sparse  # noqa: E402
 
-MODES = ("dense", "sparse", "hybrid")
+MODES = ("dense", "sparse", "hybrid", "hybrid_rerank")
 
 # Profondeur du pool de candidats hybrid (par source) : max(MIN, MULT × top_k).
 HYBRID_POOL_MIN = 10
@@ -55,6 +56,8 @@ class HitResult:
     circulaire_num: str | None = None
     # Mode hybrid uniquement : rang du chunk dans chaque classement source.
     ranks: dict[str, int] | None = None
+    # Mode hybrid_rerank uniquement : score cross-encoder du reranker.
+    rerank_score: float | None = None
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,8 @@ class SearchConfig:
     bm25_index: Path = sparse.DEFAULT_INDEX
     timeout: float = 120.0
     rrf_k: float = hybrid.DEFAULT_K
+    reranker_url: str = reranker.DEFAULT_RERANKER_URL
+    reranker_top_n: int = reranker.DEFAULT_TOP_N
 
 
 class SearchService:
@@ -120,8 +125,10 @@ class SearchService:
             results = self._dense(query, top_k)
         elif mode == "sparse":
             results = self._sparse(query, top_k)
-        else:
+        elif mode == "hybrid":
             results = self._hybrid(query, top_k)
+        else:
+            results = self._hybrid_rerank(query, top_k)
         return SearchResult(query=query, mode=mode, top_k=top_k, results=results)
 
     # -- modes --------------------------------------------------------------
@@ -234,6 +241,115 @@ class SearchService:
                     article_num=data["article_num"],
                     circulaire_num=data["circulaire_num"],
                     ranks=dict(data["ranks"]),
+                )
+            )
+        return results
+
+    def _hybrid_rerank(self, query: str, top_k: int) -> list[HitResult]:
+        """Hybrid + reranking cross-encoder (deuxième stade).
+
+        Pipeline : pool profond dense + sparse → fusion RRF → reranker
+        cross-encoder sur les candidats les plus prometteurs → top_k.
+        Le mode `hybrid` existant est inchangé (baseline gelée).
+        """
+        cfg = self.config
+        pool = max(HYBRID_POOL_MIN, HYBRID_POOL_MULTIPLIER * top_k)
+        vector = dense.embed_text(self.client, cfg.ollama_url, cfg.model, query)
+        points = dense.search_points(
+            self.client, cfg.qdrant_url, cfg.collection, vector, pool
+        )
+        dense_hits = self._dense(query, pool, points=points)
+        sparse_hits = self._sparse_search(query, pool)
+
+        # Index chunk_id -> données complètes depuis les deux sources.
+        by_chunk: dict[str, dict[str, Any]] = {}
+        dense_ids: list[str] = []
+        for i, hit in enumerate(dense_hits, start=1):
+            dense_ids.append(hit.chunk_id)
+            by_chunk.setdefault(
+                hit.chunk_id,
+                {
+                    "chunk_id": hit.chunk_id,
+                    "doc_id": hit.doc_id,
+                    "page": hit.page,
+                    "text": hit.text,
+                    "article_num": hit.article_num,
+                    "circulaire_num": hit.circulaire_num,
+                    "ranks": {},
+                },
+            )["ranks"]["dense"] = i
+        sparse_ids: list[str] = []
+        for i, h in enumerate(sparse_hits, start=1):
+            c = h.chunk
+            sparse_ids.append(c.chunk_id)
+            by_chunk.setdefault(
+                c.chunk_id,
+                {
+                    "chunk_id": c.chunk_id,
+                    "doc_id": c.doc_id,
+                    "page": c.page,
+                    "text": c.text,
+                    "article_num": c.article_num,
+                    "circulaire_num": c.circulaire_num,
+                    "ranks": {},
+                },
+            )["ranks"]["sparse"] = i
+
+        fused = hybrid.fuse_two(dense_ids, sparse_ids, k=cfg.rrf_k)
+        # Construire les hits à reranker depuis les données fusionnées.
+        candidates: list[reranker.RerankedHit] = []
+        for rank, fh in enumerate(fused, start=1):
+            cid = fh.chunk_id
+            rrf_score = fh.score
+            data = by_chunk.get(cid)
+            if data is None:
+                continue
+            candidates.append(
+                reranker.RerankedHit(
+                    chunk_id=data["chunk_id"],
+                    doc_id=data["doc_id"],
+                    page=data["page"],
+                    text=data["text"],
+                    score=rrf_score,
+                    rerank_score=0.0,  # remplacé par le reranker
+                    article_num=data["article_num"],
+                    circulaire_num=data["circulaire_num"],
+                    ranks=dict(data["ranks"]),
+                )
+            )
+        if not candidates:
+            return []
+
+        # Reranking cross-encoder sur les candidats RRF.
+        # Le client httpx est partagé avec le SearchService (tests MockTransport).
+        rerank_service = reranker.RerankerService(
+            config=reranker.RerankConfig(
+                url=cfg.reranker_url,
+                top_n=max(top_k * 3, cfg.reranker_top_n),
+                timeout=cfg.timeout,
+            ),
+            client=self.client,
+        )
+        try:
+            reranked = rerank_service.rerank(query, candidates)
+        finally:
+            rerank_service.close()
+
+        # Tronquer à top_k, ordonnés par rerank_score décroissant.
+        results: list[HitResult] = []
+        for rank, rh in enumerate(reranked[:top_k], start=1):
+            results.append(
+                HitResult(
+                    rank=rank,
+                    chunk_id=rh.chunk_id,
+                    doc_id=rh.doc_id,
+                    page=rh.page,
+                    score=rh.rerank_score,
+                    text=rh.text,
+                    article_num=rh.article_num,
+                    circulaire_num=rh.circulaire_num,
+                    ranks=rh.ranks,
+                    rerank_score=rh.rerank_score,
                 )
             )
         return results

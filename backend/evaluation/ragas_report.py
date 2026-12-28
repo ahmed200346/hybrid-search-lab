@@ -10,13 +10,20 @@ et Ollama 100 % local :
 
 Chaîne 100 % locale : ragas 0.4.4 (« collections » = InstructorLLM moderne
 uniquement) → client OpenAI-compatible pointé sur l'endpoint `/v1` d'Ollama
-(judge qwen3:8b + embeddings bge-m3), zéro appel cloud, zéro télémétrie.
+(judge — défaut qwen3.5:9b — + embeddings bge-m3), zéro appel cloud, zéro télémétrie.
 
 Périmètre honnête et raisonnable : sous-ensemble **stratifié de 10 questions**
 (5 sémantiques + 5 mots-clés, déterministe par id) du jeu gelé `eval/v1.2`,
-mode **hybrid**, top_k=3, juge **qwen3:8b** — le jeu complet 36q × RAGAS
-exigerait des centaines d'appels LLM locaux (plusieurs heures). Les refus
-(strict refus hors corpus) sont exclus du score et consignés.
+mode **hybrid**, top_k=3 — le jeu complet 36q × RAGAS exigerait des centaines
+d'appels LLM locaux (plusieurs heures). Les refus (strict refus hors corpus)
+sont exclus du score et consignés.
+
+Juge : le run PUBLIÉ (`eval/ragas_report.*` — artefacts historiques,
+inchangés) a utilisé **qwen3:8b** ; le défaut actuel du script est
+**qwen3.5:9b** (Tâche 10.7l — même classe que le juge publié ; le 2b,
+défaut intermédiaire, déroutait le JSON de ragas dans ~20-30 % des appels —
+A/B mesuré 10.7k). Un re-run comparerait donc un juge différent : à
+consigner comme changement de condition, pas de système.
 
 Éthique : ragas 0.4.4 n'a AUCUNE télémétrie dans son cœur (seule une
 intégration helicone opt-in existe, non utilisée) ; contextes en mémoire
@@ -48,7 +55,7 @@ _OUT_JSON = _ROOT / "eval" / "ragas_report.json"
 _OUT_MD = _ROOT / "eval" / "ragas_report.md"
 
 DEFAULT_API = "http://127.0.0.1:8000"
-DEFAULT_MODEL = "qwen3:8b"
+DEFAULT_MODEL = "qwen3.5:9b"
 MODE = "hybrid"
 TOP_K = 3
 
@@ -116,6 +123,7 @@ def main() -> None:
 
     from ragas import EvaluationDataset, SingleTurnSample, evaluate
     from ragas.evaluation import EvaluationResult
+    from ragas.executor import RunConfig
 
     # ragas 0.4.4 : chemin canonique des métriques (celui que evaluate()
     # utilise lui-même en défaut) — singletons « anciens » + wrappers
@@ -127,9 +135,28 @@ def main() -> None:
 
     questions = load_questions(args.per_category)
     chunk_texts = load_chunk_texts()
-    # 100 % local : judge qwen3:8b + embeddings bge-m3 via Ollama (langchain-
-    # ollama), zéro appel cloud, zéro télémétrie ragas 0.4.4.
-    llm = ChatOllama(model=args.model, base_url="http://localhost:11434", temperature=0)
+    # 100 % local : judge local (args.model, défaut qwen3.5:9b) + embeddings
+    # bge-m3 via Ollama (langchain-ollama), zéro appel cloud, zéro télémétrie.
+    # reasoning=False (think=false) : sans cela, qwen3.5 « pense » ~250 s sur
+    # les prompts courts des appels ragas (verdicts, questions hypothétiques),
+    # épuise le contexte et rend un contenu VIDE → TimeoutError ragas → NaN.
+    # Avec think=false : ~4-14 s par appel, contenu correct (mesuré).
+    # timeout 600 s explicite + num_predict 8192 + RunConfig(timeout=1200) :
+    # réponse longue × juge → faithfulness 4 000-5 000 tokens (~3-4 min) —
+    # limites par défaut (executor ragas 180 s) : appel coupé (~150 s observé,
+    # « cancel task » Ollama) → NaN à tort sur réponses complexes.
+    # num_ctx=32768 : stade NLI de faithfulness — prompt mesuré 15 219 tokens
+    # (ADV-1) → à 16 384 la sortie verdict était tronquée (`truncated = 1`,
+    # JSON invalide → NaN) ; KV qwen3.5 hybride ~544 MiB @32k — budget 8 Go.
+    llm = ChatOllama(
+        model=args.model,
+        base_url="http://localhost:11434",
+        temperature=0,
+        reasoning=False,
+        client_kwargs={"timeout": 600.0},
+        num_predict=8192,
+        num_ctx=32768,
+    )
     embeddings = OllamaEmbeddings(model="bge-m3", base_url="http://localhost:11434")
 
     scores: list[QuestionScore] = []
@@ -189,6 +216,7 @@ def main() -> None:
                     [faithfulness, answer_relevancy],
                     llm=llm,
                     embeddings=embeddings,
+                    run_config=RunConfig(timeout=1200),
                 )
                 if not isinstance(result, EvaluationResult):
                     raise RuntimeError(f"ragas a retourné {type(result).__name__}")
@@ -318,7 +346,7 @@ def main() -> None:
         "- Ces métriques mesurent la **génération** (ancrage de la réponse dans le contexte, "
         "pertinence à la question) — elles complètent les métriques gelées de retrieval "
         "(Recall@5 / NDCG@5) sans les remplacer.",
-        "- Le juge est local (qwen3:8b, temp 0) : aucun appel externe, aucune télémétrie ragas 0.4.4.",
+        f"- Le juge est local ({args.model}, temp 0) : aucun appel externe, aucune télémétrie ragas 0.4.4.",
         "- Subset stratifié déterministe : reproductible via `python backend/evaluation/ragas_report.py`.",
     ]
     _OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")

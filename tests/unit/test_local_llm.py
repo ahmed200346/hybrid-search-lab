@@ -73,7 +73,7 @@ def test_generate_answer_request_shape_and_result():
         "Quelles obligations LAB-FT ?",
         [local_llm.passage_from_hit(_Hit("c1", "bct_2018_09", "obligations..."))],
     )
-    assert result.model == "qwen3:8b"
+    assert result.model == "qwen3.5:9b"
     assert result.refused is False
     body = seen["body"]
     assert body["stream"] is False
@@ -96,27 +96,45 @@ def test_no_context_immediate_refusal_without_call():
 def test_validate_model_generic_local_policy():
     # Politique générique : tout modèle local est acceptable (portabilité),
     # seuls les :cloud sont refusés durement.
-    assert local_llm.validate_model("qwen3:8b") == "qwen3:8b"
+    assert local_llm.validate_model("qwen3.5:9b") == "qwen3.5:9b"
     assert local_llm.validate_model("mistral:7b") == "mistral:7b"
     assert (
-        local_llm.validate_model("llama3:8b", ["qwen3:8b", "llama3:8b"]) == "llama3:8b"
+        local_llm.validate_model("llama3:8b", ["qwen3.5:9b", "llama3:8b"])
+        == "llama3:8b"
     )
     with pytest.raises(ValueError):
         local_llm.validate_model("gpt-oss:120b-cloud")  # convention -cloud
     with pytest.raises(ValueError):
         local_llm.validate_model("kimi-k2.7-code:cloud")  # convention :cloud
     with pytest.raises(ValueError):
-        local_llm.validate_model("mistral:7b", ["qwen3:8b"])  # absent du local
+        local_llm.validate_model("mistral:7b", ["qwen3.5:9b"])  # absent du local
 
 
-def test_list_local_models_filters_cloud():
+def test_validate_model_non_generation_explicite():
+    # Tâche 9.1 : présent dans /api/tags mais non générateur (embedding /
+    # reranking) -> erreur explicite distincte de « absent du local ».
+    raw = ["qwen3.5:9b", "bge-m3:latest", "qllama/bge-reranker-v2-m3:q8_0"]
+    with pytest.raises(ValueError, match="embedding/reranking"):
+        local_llm.validate_model("bge-m3:latest", ["qwen3.5:9b"], raw=raw)
+    with pytest.raises(ValueError, match="embedding/reranking"):
+        local_llm.validate_model(
+            "qllama/bge-reranker-v2-m3:q8_0", ["qwen3.5:9b"], raw=raw
+        )
+
+
+def test_list_local_models_filters_cloud_and_non_generation():
+    # Tâche 9.1 : inventaire réel de la machine — modèles de génération +
+    # embedding/reranker + conventions cloud : seuls les premiers survivent.
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
             json={
                 "models": [
-                    {"name": "qwen3:8b"},
+                    {"name": "qwen3.5:9b"},
+                    {"name": "qwen-16k:latest"},
+                    {"name": "gemma4:e2b"},
                     {"name": "bge-m3:latest"},
+                    {"name": "qllama/bge-reranker-v2-m3:q8_0"},
                     {"name": "gpt-oss:120b-cloud"},
                     {"name": "kimi-k2.7-code:cloud"},
                 ]
@@ -125,17 +143,18 @@ def test_list_local_models_filters_cloud():
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     models = local_llm.list_local_models(client, "http://ollama.test")
-    assert models == ["qwen3:8b", "bge-m3:latest"]
+    assert models == ["qwen3.5:9b", "qwen-16k:latest", "gemma4:e2b"]
 
 
 def test_check_model_available():
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}]})
+        return httpx.Response(200, json={"models": [{"name": "qwen3.5:9b"}]})
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    local_llm.check_model_available(client, "http://ollama.test", "qwen3:8b")
+    local_llm.check_model_available(client, "http://ollama.test", "qwen3.5:9b")
     with pytest.raises(RuntimeError):
-        local_llm.check_model_available(client, "http://ollama.test", "qwen3.5:4b")
+        # qwen3:8b désinstallé (Tâche 9.1) : exactement le cas « absent ».
+        local_llm.check_model_available(client, "http://ollama.test", "qwen3:8b")
 
 
 def test_upstream_errors_and_empty_answer():

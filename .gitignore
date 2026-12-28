@@ -30,6 +30,14 @@ data/qdrant/
 *.faiss
 chroma_db/
 
+# Conversations SQLite (données runtime — jamais poussées sur GitHub)
+database/*.db
+database/*.db-journal
+database/*.db-wal
+database/*.db-shm
+# chemin legacy (avant migration 10.7b vers database/) — sécurité anti-stray
+data/conversations.db
+
 # Frontend (Tache 7.1)
 node_modules/
 dist/
@@ -44,6 +52,10 @@ logs/
 
 # Ollama (local models)
 .ollama/
+
+# Modèle reranker GGUF (606 Mo — machine-local, JAMAIS poussé : reproductible
+# via README §3.5 — extrait du blob Ollama ou HuggingFace BAAI/bge-reranker-v2-m3)
+models/
 
 # Local / personnel — conservé en local uniquement, jamais poussé sur GitHub
 # (scripts/ = utilitaires machine-spécifiques : WSL Qdrant avec chemins absolus,

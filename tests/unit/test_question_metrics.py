@@ -86,6 +86,10 @@ def test_run_hand_computed(tmp_path: Path):
     # ndcg = (2/log2(2)) / (2 + 1/log2(3))
     assert result.recall_at_5 == 1.0
     assert result.ndcg_at_5 == pytest.approx(2 / (2 + 1 / math.log2(3)), abs=1e-3)
+    # precision = 1/5 = 0.2 ; mrr = 1/1 = 1.0 ; hit_rate = 1.0
+    assert result.precision_at_5 == pytest.approx(0.2)
+    assert result.mrr_at_5 == pytest.approx(1.0)
+    assert result.hit_rate_at_5 == pytest.approx(1.0)
     assert result.retrieved_chunk_ids == ["a", "c"]
     assert result.duration_s >= 0
 
@@ -95,6 +99,9 @@ def test_run_unmatched(tmp_path: Path):
     assert not result.matched
     assert result.question_id is None
     assert result.recall_at_5 is None
+    assert result.precision_at_5 is None
+    assert result.mrr_at_5 is None
+    assert result.hit_rate_at_5 is None
 
 
 def test_endpoint_matched_and_unmatched(tmp_path: Path):
@@ -111,6 +118,9 @@ def test_endpoint_matched_and_unmatched(tmp_path: Path):
             assert body["question_id"] == "Q2"
             assert body["recall_at_5"] == 0.0  # dense=["a"], relevant=["c"]
             assert body["ndcg_at_5"] == 0.0
+            assert body["precision_at_5"] == 0.0
+            assert body["mrr_at_5"] == 0.0
+            assert body["hit_rate_at_5"] == 0.0
             assert body["k"] == 5
             r2 = client.post("/question-metrics", json={"question": "hors jeu"})
             assert r2.status_code == 200

@@ -18,6 +18,11 @@ const MODES: { id: SearchMode; title: string; subtitle: string }[] = [
   { id: "dense", title: "Dense", subtitle: "bge-m3 → Qdrant (similarité cosinus)" },
   { id: "sparse", title: "Sparse", subtitle: "BM25 lexical (rank_bm25)" },
   { id: "hybrid", title: "Hybride", subtitle: "fusion RRF dense + sparse" },
+  {
+    id: "hybrid_rerank",
+    title: "Hybride + Rerank",
+    subtitle: "RRF + cross-encoder bge-reranker-v2-m3",
+  },
 ];
 
 interface ColumnState {
@@ -35,6 +40,7 @@ function SearchPlayground() {
     dense: initialColumn(),
     sparse: initialColumn(),
     hybrid: initialColumn(),
+    hybrid_rerank: initialColumn(),
   });
   const [searched, setSearched] = useState(false);
 
@@ -47,6 +53,7 @@ function SearchPlayground() {
       dense: { loading: true, error: null, data: null },
       sparse: { loading: true, error: null, data: null },
       hybrid: { loading: true, error: null, data: null },
+      hybrid_rerank: { loading: true, error: null, data: null },
     });
     const settled = await Promise.allSettled(
       MODES.map((m) => search(q, m.id, topK)),
@@ -56,6 +63,7 @@ function SearchPlayground() {
         dense: initialColumn(),
         sparse: initialColumn(),
         hybrid: initialColumn(),
+        hybrid_rerank: initialColumn(),
       } as Record<SearchMode, ColumnState>;
       settled.forEach((result, i) => {
         const mode = MODES[i].id;
@@ -98,14 +106,15 @@ function SearchPlayground() {
           ))}
         </select>
         <button className="search-btn" type="submit" disabled={!query.trim()}>
-          Rechercher (3 modes)
+          Rechercher (4 modes)
         </button>
       </form>
 
       {!searched && (
         <p className="hint">
-          La même requête est envoyée aux trois index en parallèle — compare les
-          classements brute de Dense (sémantique), Sparse (lexical) et Hybride (RRF).
+          La même requête est envoyée aux quatre modes en parallèle — compare les
+          classements Dense (sémantique), Sparse (lexical), Hybride (RRF) et
+          Hybride + Rerank (cross-encoder bge-reranker-v2-m3 en deuxième stade).
         </p>
       )}
 
@@ -136,7 +145,12 @@ function Column({
       {!state.loading && !state.error && state.data && (
         <ol className="hits" start={1}>
           {state.data.results.map((hit) => (
-            <HitCard key={`${hit.chunk_id}-${hit.rank}`} hit={hit} hybrid={mode.id === "hybrid"} />
+            <HitCard
+              key={`${hit.chunk_id}-${hit.rank}`}
+              hit={hit}
+              hybrid={mode.id === "hybrid" || mode.id === "hybrid_rerank"}
+              reranked={mode.id === "hybrid_rerank"}
+            />
           ))}
           {state.data.results.length === 0 && (
             <li className="hint">Aucun résultat (requête sans terme matché ?)</li>
@@ -147,7 +161,15 @@ function Column({
   );
 }
 
-function HitCard({ hit, hybrid }: { hit: SearchHit; hybrid: boolean }) {
+function HitCard({
+  hit,
+  hybrid,
+  reranked,
+}: {
+  hit: SearchHit;
+  hybrid: boolean;
+  reranked: boolean;
+}) {
   const source = hit.circulaire_num ? `circ. n°${hit.circulaire_num}` : hit.doc_id;
   const article = hit.article_num ? ` · art. ${hit.article_num}` : "";
   return (
@@ -162,6 +184,11 @@ function HitCard({ hit, hybrid }: { hit: SearchHit; hybrid: boolean }) {
             {Object.entries(hit.ranks)
               .map(([m, r]) => `${m} ${r}`)
               .join(" · ")}
+          </span>
+        )}
+        {reranked && hit.rerank_score != null && (
+          <span className="hit-rerank" title="score cross-encoder du reranker">
+            rerank {hit.rerank_score.toFixed(3)}
           </span>
         )}
       </div>

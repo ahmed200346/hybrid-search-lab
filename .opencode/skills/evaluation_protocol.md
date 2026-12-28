@@ -47,6 +47,20 @@ Fichier `eval/ground_truth.jsonl` — une ligne par question :
 - **Par catégorie** : semantic, keyword
 - **Global** : moyenne macro (non pondérée par nombre de questions)
 
+### Métriques complémentaires (Phase 9 — additif, formules figées)
+
+Métriques IR standards en complément de Recall@5 / NDCG@5 — **strictement additif** : les formules gelées et les artefacts existants ne sont pas modifiés (convention `relevant` inchangée = chunks notés 2 ; dédoublonnage préservant l'ordre ; cas limites documentés et testés).
+
+| Métrique | Formule | Rôle |
+|----------|---------|------|
+| **Precision@k** | \|relevant ∩ top-k\| / k | Complément au Recall |
+| **MRR@k** | 1 / rang du premier résultat pertinent dans le top-k (0 sinon) | Position du premier résultat utile — **justifie le reranking** (goulot near-miss = bon chunk en rang 2-5) |
+| **Hit Rate@k** | 1 si ≥ 1 résultat pertinent dans le top-k, sinon 0 | Taux de succès binaire |
+| **Courbes Recall@k / NDCG@k** | k ∈ {1, 3, 5, 10} | Profondeur de retrieval |
+| **Latence p50 / p95** | Percentiles des temps retrieval/génération | LLMOps — collectée dans les runs, hors protocole gelé |
+
+Implémentation : module pur `metrics.py` (mêmes conventions), valeurs de référence calculées à la main (`@testing_strategy`).
+
 ---
 
 ## 3. Intervalle de confiance & Significativité
@@ -91,6 +105,24 @@ Fichier `eval/ground_truth.jsonl` — une ligne par question :
 
 ---
 
+## 7. Évaluation d'un candidat d'amélioration (pattern pré-enregistré — Phase 9+)
+
+Tout candidat d'amélioration du pipeline gelé (reranking, HyDE, multi-query, parent-document, chunking…) suit ce pattern — formalisé par l'étude du chunking (Tâches 6.6, Δ=+0,0000 → non adopté), généralisé ici :
+
+| Étape | Règle |
+|-------|-------|
+| **1. Pré-enregistrement** | Écrire la règle de décision (critère d'adoption + garde-fous par catégorie) dans `eval/README.md` ou `TECHNIQUE.md` **AVANT** toute mesure sur le jeu gelé |
+| **2. Paramètres figés** | Tous les hyperparamètres (taille de pool, `top_n`, k, poids) fixés a priori — aucun tuning sur le jeu de test (règle 3, §4) |
+| **3. Mode additif** | Le candidat est livré comme nouveau mode (ex. `hybrid_rerank`) — le mode par défaut existant n'est jamais modifié |
+| **4. Dev d'abord** | Smoke sur le dev set (5q) uniquement — aucune décision tirée du dev |
+| **5. Run unique** | Une seule évaluation sur le gelé A (36q) + la validation B (17q) — pas d'itération |
+| **6. Application de la règle** | Décision d'adoption strictement selon la règle de l'étape 1 |
+| **7. Publication as-is** | Résultats publiés tels quels, positifs ou négatifs (précédents : chunking non adopté ; Wilcoxon non significatif sur A) |
+
+Candidat non adopté : consigné comme « candidat mesuré » — le code peut rester derrière un mode opt-in, le défaut inchangé.
+
+---
+
 ## Quand invoquer ce skill
 
 | Phase | Action | Invocation |
@@ -100,3 +132,4 @@ Fichier `eval/ground_truth.jsonl` — une ligne par question :
 | **Phase 6** | Constitution jeu de test + annotation | `@evaluation_protocol` → suivre règles constitution + κ |
 | **Phase 6** (fin) | Exécution évaluation finale + Jalon 5 | `@evaluation_protocol` → valider checklist complète Jalon 5 |
 | **Phase 8** | Rédaction rapport résultats | `@evaluation_protocol` → structurer analyse avec IC + tests stats |
+| **Phase 9** | Reranking / métriques IR / candidat d'amélioration | `@evaluation_protocol` → §7 évaluation d'un candidat (règle pré-enregistrée) + §2 métriques complémentaires |

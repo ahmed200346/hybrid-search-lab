@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import csv
 import json
+import statistics
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -36,6 +37,7 @@ if str(_ROOT / "backend" / "evaluation") not in sys.path:
     sys.path.insert(0, str(_ROOT / "backend" / "evaluation"))
 
 import metrics  # noqa: E402
+from metrics import hit_rate_at_k, mrr_at_k, precision_at_k  # noqa: E402
 
 DEFAULT_GT = _ROOT / "eval" / "ground_truth.jsonl"
 DEFAULT_GT_SET_B = _ROOT / "eval" / "validation_set_b" / "ground_truth_b.jsonl"
@@ -72,6 +74,7 @@ class EvaluationResult:
     csv_path: str = ""
     md_path: str = ""
     duration_s: float = 0.0
+    latencies_by_mode: dict[str, list[float]] = field(default_factory=dict)
 
 
 def load_questions(path: Path) -> list[dict[str, Any]]:
@@ -105,6 +108,13 @@ def aggregate(
             "n": len(rows),
             "recall@5": round(sum(float(r["recall@5"]) for r in rows) / len(rows), 4),
             "ndcg@5": round(sum(float(r["ndcg@5"]) for r in rows) / len(rows), 4),
+            "precision@5": round(
+                sum(float(r["precision@5"]) for r in rows) / len(rows), 4
+            ),
+            "mrr@5": round(sum(float(r["mrr@5"]) for r in rows) / len(rows), 4),
+            "hit_rate@5": round(
+                sum(float(r["hit_rate@5"]) for r in rows) / len(rows), 4
+            ),
         }
     return summary
 
@@ -114,7 +124,18 @@ def write_csv(path: Path, detailed: Sequence[dict[str, Any]]) -> None:
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(
-            ["q_id", "category", "mode", "recall@5", "ndcg@5", "retrieved_chunk_ids"]
+            [
+                "q_id",
+                "category",
+                "mode",
+                "recall@5",
+                "ndcg@5",
+                "precision@5",
+                "mrr@5",
+                "hit_rate@5",
+                "latency_ms",
+                "retrieved_chunk_ids",
+            ]
         )
         for row in detailed:
             writer.writerow(
@@ -124,6 +145,10 @@ def write_csv(path: Path, detailed: Sequence[dict[str, Any]]) -> None:
                     row["mode"],
                     row["recall@5"],
                     row["ndcg@5"],
+                    row["precision@5"],
+                    row["mrr@5"],
+                    row["hit_rate@5"],
+                    row["latency_ms"],
                     ";".join(row["retrieved_chunk_ids"]),
                 ]
             )
@@ -143,15 +168,33 @@ def write_summary_md(
         f"Recall@5 / NDCG@5 macro par mode × catégorie · généré le "
         f"{time.strftime('%Y-%m-%d %H:%M')} en {duration_s:.0f} s.",
         "",
-        "| Mode | Catégorie | n | Recall@5 | NDCG@5 |",
-        "|---|---|---:|---:|---:|",
+        "| Mode | Catégorie | n | Recall@5 | NDCG@5 | Precision@5 | MRR@5 | Hit Rate@5 |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
     ]
     for key in sorted(summary):
         mode, category = key.split("|")
         s = summary[key]
         lines.append(
-            f"| {mode} | {category} | {s['n']} | {s['recall@5']:.4f} | {s['ndcg@5']:.4f} |"
+            f"| {mode} | {category} | {s['n']} | {s['recall@5']:.4f} | {s['ndcg@5']:.4f} | "
+            f"{s['precision@5']:.4f} | {s['mrr@5']:.4f} | {s['hit_rate@5']:.4f} |"
         )
+    # Section latences p50/p95 par mode
+    lines += [
+        "",
+        "## Latences de retrieval (p50/p95, ms)",
+        "",
+        "| Mode | p50 ms | p95 ms |",
+        "|---|---:|---:|",
+    ]
+    for key in sorted(summary):
+        if not key.endswith("|ALL"):
+            continue
+        mode = key.split("|")[0]
+        s = summary[key]
+        if "latency_p50_ms" in s:
+            lines.append(
+                f"| {mode} | {s['latency_p50_ms']:.2f} | {s['latency_p95_ms']:.2f} |"
+            )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -180,10 +223,14 @@ class EvaluateService:
         cfg = self.config
         rows = questions if questions is not None else load_questions(cfg.gt_path)
         detailed: list[dict[str, Any]] = []
+        latencies_by_mode: dict[str, list[float]] = {mode: [] for mode in cfg.modes}
         t0 = time.monotonic()
         for q in rows:
             for mode in cfg.modes:
+                t_search = time.monotonic()
                 retrieved = self._search_with_retry(str(q["question"]), mode)
+                lat_ms = (time.monotonic() - t_search) * 1000
+                latencies_by_mode[mode].append(lat_ms)
                 m = metrics.evaluate_question(q, retrieved, k=K)
                 detailed.append(
                     {
@@ -192,10 +239,49 @@ class EvaluateService:
                         "mode": mode,
                         "recall@5": round(m.recall, 4),
                         "ndcg@5": round(m.ndcg, 4),
+                        "precision@5": round(
+                            precision_at_k(
+                                [str(c) for c in q.get("relevant_chunks") or []],
+                                retrieved,
+                                k=K,
+                            ),
+                            4,
+                        ),
+                        "mrr@5": round(
+                            mrr_at_k(
+                                [str(c) for c in q.get("relevant_chunks") or []],
+                                retrieved,
+                                k=K,
+                            ),
+                            4,
+                        ),
+                        "hit_rate@5": round(
+                            hit_rate_at_k(
+                                [str(c) for c in q.get("relevant_chunks") or []],
+                                retrieved,
+                                k=K,
+                            ),
+                            4,
+                        ),
+                        "latency_ms": round(lat_ms, 2),
                         "retrieved_chunk_ids": list(retrieved),
                     }
                 )
         summary = aggregate(detailed, cfg.modes)
+        # Stats de latence p50/p95 par mode (ajoutées sous mode|ALL)
+        for mode in cfg.modes:
+            lats = latencies_by_mode.get(mode, [])
+            if lats:
+                p50 = statistics.median(lats)
+                sorted_lats = sorted(lats)
+                p95_idx = max(
+                    0, min(len(sorted_lats) - 1, int(0.95 * len(sorted_lats)) - 1)
+                )
+                p95 = sorted_lats[p95_idx]
+                key = f"{mode}|ALL"
+                if key in summary:
+                    summary[key]["latency_p50_ms"] = round(p50, 2)
+                    summary[key]["latency_p95_ms"] = round(p95, 2)
         duration = time.monotonic() - t0
         write_csv(cfg.csv_path, detailed)
         dataset = "frozen" if cfg.gt_path == DEFAULT_GT else cfg.gt_path.parent.name
@@ -209,4 +295,5 @@ class EvaluateService:
             csv_path=str(cfg.csv_path),
             md_path=str(cfg.md_path),
             duration_s=round(duration, 1),
+            latencies_by_mode=latencies_by_mode,
         )

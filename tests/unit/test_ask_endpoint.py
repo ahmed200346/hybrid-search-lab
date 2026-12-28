@@ -60,9 +60,10 @@ MINI_INDEX = sparse.build_index(CHUNKS)
 
 LOCAL_TAGS = {
     "models": [
-        {"name": "qwen3:8b"},
-        {"name": "qwen3.5:4b"},
+        {"name": "qwen3.5:9b"},
+        {"name": "qwen-16k:latest"},
         {"name": "bge-m3:latest"},
+        {"name": "qllama/bge-reranker-v2-m3:q8_0"},
         {"name": "gpt-oss:120b-cloud"},
     ]
 }
@@ -154,7 +155,7 @@ def test_ask_happy_path_with_sources_and_audit(tmp_path: Path):
     assert body["sources"][0]["chunk_id"] == "c1"
     assert body["sources"][0]["circulaire_num"] == "2024-01"
     assert body["latency_ms"] == body["retrieval_ms"] + body["generation_ms"]
-    assert body["model"] == "qwen3:8b"
+    assert body["model"] == "qwen3.5:9b"
 
     # Log d'audit : champs imposés, ids de chunks uniquement.
     log_lines = (
@@ -225,24 +226,24 @@ def test_ask_validation_and_upstream_errors(tmp_path: Path):
 
 
 def test_ask_optional_model_param_fallback_speed(tmp_path: Path):
-    # second modèle : qwen3.5:4b demandé -> transmis à Ollama, répondu, audité.
+    # second modèle : qwen-16k demandé -> transmis à Ollama, répondu, audité.
     client = _client(tmp_path)
     resp = client.post(
         "/ask",
         json={
             "question": "règles blanchiment ?",
             "mode": "hybrid",
-            "model": "qwen3.5:4b",
+            "model": "qwen-16k:latest",
         },
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["model"] == "qwen3.5:4b"
-    assert main.app.state.chat_models == ["qwen3.5:4b"]
+    assert body["model"] == "qwen-16k:latest"
+    assert main.app.state.chat_models == ["qwen-16k:latest"]
     entry = json.loads(
         (tmp_path / "logs" / "rag_queries.jsonl").read_text(encoding="utf-8")
     )
-    assert entry["model"] == "qwen3.5:4b"
+    assert entry["model"] == "qwen-16k:latest"
 
 
 def test_ask_models_refused_400(tmp_path: Path):
@@ -260,6 +261,13 @@ def test_ask_models_refused_400(tmp_path: Path):
     )
     assert resp2.status_code == 400
     assert "absent" in resp2.json()["detail"]
+    # Tâche 9.1 : présent dans Ollama mais non générateur (embedding) :
+    # 400 explicite « embedding/reranking » — plus de 502 au moment de générer.
+    resp3 = client.post(
+        "/ask", json={"question": "règles blanchiment ?", "model": "bge-m3:latest"}
+    )
+    assert resp3.status_code == 400
+    assert "embedding/reranking" in resp3.json()["detail"]
     assert not getattr(main.app.state, "chat_models", [])  # aucun appel modèle
     assert not (tmp_path / "logs").exists()  # refusés avant toute écriture
 
@@ -269,8 +277,9 @@ def test_models_endpoint_lists_local_only(tmp_path: Path):
     resp = client.get("/models")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["models"] == ["qwen3:8b", "qwen3.5:4b", "bge-m3:latest"]
-    assert body["default"] == "qwen3:8b"
+    # Tâche 9.1 : embedding/reranker + cloud filtrés — modèles de génération seuls.
+    assert body["models"] == ["qwen3.5:9b", "qwen-16k:latest"]
+    assert body["default"] == "qwen3.5:9b"
 
 
 def test_purge_expired_lines_retention_30d():

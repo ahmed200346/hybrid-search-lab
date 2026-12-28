@@ -14,7 +14,16 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend" / "evaluation"))
 
 import metrics  # noqa: E402
-from metrics import dcg_at_k, ndcg_at_k, recall_at_k  # noqa: E402
+from metrics import (
+    dcg_at_k,
+    hit_rate_at_k,
+    mrr_at_k,
+    ndcg_at_k,
+    ndcg_curve,
+    precision_at_k,
+    recall_at_k,
+    recall_curve,
+)  # noqa: E402
 
 
 def test_recall_at_k_perfect():
@@ -99,3 +108,110 @@ def test_evaluate_question_ground_truth_format():
     assert partial.ndcg == pytest.approx(
         (1 / math.log2(2)) / (2 / math.log2(2) + 2 / math.log2(3) + 1 / math.log2(4))
     )
+
+
+# --- Precision@k ---
+
+
+def test_precision_at_k_perfect():
+    assert precision_at_k({"c1", "c2"}, ["c1", "c2", "c3"], k=2) == 1.0
+
+
+def test_precision_at_k_partial():
+    # 2 pertinents sur 5 -> 2/5 = 0.4
+    assert precision_at_k({"c1", "c2"}, ["c1", "x", "c2"], k=5) == 0.4
+
+
+def test_precision_at_k_cutoff():
+    # c2 hors top-3 -> 1/3
+    assert precision_at_k({"c1", "c2"}, ["c1", "a", "b", "c2"], k=3) == pytest.approx(
+        1 / 3
+    )
+
+
+def test_precision_empty_relevant_is_zero():
+    assert precision_at_k(set(), ["c1"], k=5) == 0.0
+
+
+# --- MRR@k ---
+
+
+def test_mrr_at_k_first_position():
+    assert mrr_at_k({"c1", "c2"}, ["c2", "c1"], k=5) == 1.0
+
+
+def test_mrr_at_k_second_position():
+    # premier pertinent en rang 2 -> 1/2 = 0.5
+    assert mrr_at_k({"c2"}, ["c1", "c2", "c3"], k=5) == 0.5
+
+
+def test_mrr_at_k_none_relevant():
+    assert mrr_at_k({"c9"}, ["c1", "c2", "c3"], k=5) == 0.0
+
+
+def test_mrr_empty_relevant_is_zero():
+    assert mrr_at_k(set(), ["c1"], k=5) == 0.0
+
+
+def test_mrr_at_k_cutoff():
+    # pertinent en rang 6, hors top-5 -> 0.0
+    assert mrr_at_k({"c2"}, ["c1", "a", "b", "c", "d", "c2"], k=5) == 0.0
+
+
+# --- Hit Rate@k ---
+
+
+def test_hit_rate_at_k_hit():
+    assert hit_rate_at_k({"c2"}, ["c1", "c2", "c3"], k=5) == 1.0
+
+
+def test_hit_rate_at_k_miss():
+    assert hit_rate_at_k({"c9"}, ["c1", "c2", "c3"], k=5) == 0.0
+
+
+def test_hit_rate_empty_relevant_is_zero():
+    assert hit_rate_at_k(set(), ["c1"], k=5) == 0.0
+
+
+# --- Courbes Recall@k / NDCG@k ---
+
+
+def test_recall_curve():
+    relevant = {"c1", "c2", "c3"}
+    retrieved = ["c3", "x", "c1", "y", "c2"]
+    curve = recall_curve(relevant, retrieved, ks=(1, 3, 5, 10))
+    assert curve == {1: 1 / 3, 3: 2 / 3, 5: 1.0, 10: 1.0}
+
+
+def test_recall_curve_default_ks():
+    relevant = {"c1"}
+    retrieved = ["x", "c1"]
+    curve = recall_curve(relevant, retrieved)
+    assert set(curve.keys()) == {1, 3, 5, 10}
+    assert curve[1] == 0.0
+    assert curve[3] == 1.0
+
+
+def test_ndcg_curve():
+    scores = {"c1": 2, "c2": 1, "c3": 0}
+    retrieved = ["c1", "c2", "c3"]
+    curve = ndcg_curve(scores, retrieved, ks=(1, 3, 5))
+    # ndcg@1 : seul c1 en position 1, idcg sur le meilleur seul (2) -> 1.0
+    assert curve[1] == pytest.approx(1.0)
+    # ndcg@3 : ordre parfait, idcg sur 3 meilleurs -> 1.0
+    assert curve[3] == pytest.approx(1.0)
+    # ndcg@5 : seulement 3 docs, même idcg -> 1.0
+    assert curve[5] == pytest.approx(1.0)
+
+
+def test_ndcg_curve_suboptimal_rank1():
+    # document non pertinent (score 0) en position 1 : ndcg@1 = 0,
+    # ndcg@3 < 1 car ordre sous-optimal (c2 avant c1)
+    scores = {"c1": 2, "c2": 1, "c3": 0}
+    retrieved = ["c3", "c2", "c1"]
+    curve = ndcg_curve(scores, retrieved, ks=(1, 3, 5))
+    assert curve[1] == pytest.approx(0.0)
+    idcg = 2 / math.log2(2) + 1 / math.log2(3)
+    dcg3 = 0 + 1 / math.log2(3) + 2 / math.log2(4)
+    assert curve[3] == pytest.approx(dcg3 / idcg)
+    assert 0.6 < curve[3] < 0.8

@@ -80,6 +80,32 @@ def test_run_hand_computed_metrics_and_aggregation(tmp_path: Path):
     # global dense = moyenne(Q1 dense, Q2 dense) : recall (1+0)/2
     assert s["dense|ALL"]["recall@5"] == pytest.approx(0.5)
     assert s["dense|ALL"]["n"] == 2
+    # Nouvelles métriques Phase 9.3 : precision@5, mrr@5, hit_rate@5
+    # Q1 dense : ["a"] vs relevant ["a"] -> precision 1/5=0.2, mrr 1.0, hit 1.0
+    assert s["dense|semantic"]["precision@5"] == pytest.approx(0.2)
+    assert s["dense|semantic"]["mrr@5"] == pytest.approx(1.0)
+    assert s["dense|semantic"]["hit_rate@5"] == pytest.approx(1.0)
+    # Q1 sparse : ["c"] vs relevant ["a"] -> rien de pertinent -> 0.0 / 0.0 / 0.0
+    assert s["sparse|semantic"]["precision@5"] == pytest.approx(0.0)
+    assert s["sparse|semantic"]["mrr@5"] == pytest.approx(0.0)
+    assert s["sparse|semantic"]["hit_rate@5"] == pytest.approx(0.0)
+    # Q2 sparse : ["c"] vs relevant ["c"] -> parfait
+    assert s["sparse|keyword"]["precision@5"] == pytest.approx(0.2)
+    assert s["sparse|keyword"]["mrr@5"] == pytest.approx(1.0)
+    assert s["sparse|keyword"]["hit_rate@5"] == pytest.approx(1.0)
+    # hybrid Q2 : ["a","c"] vs relevant ["c"] -> precision 1/5=0.2, mrr 1/2=0.5, hit 1.0
+    assert s["hybrid|keyword"]["precision@5"] == pytest.approx(0.2)
+    assert s["hybrid|keyword"]["mrr@5"] == pytest.approx(0.5)
+    assert s["hybrid|keyword"]["hit_rate@5"] == pytest.approx(1.0)
+    # global dense : moyenne(Q1 dense 0.2, Q2 dense 0.0)
+    assert s["dense|ALL"]["precision@5"] == pytest.approx(0.1)
+    assert s["dense|ALL"]["mrr@5"] == pytest.approx(0.5)
+    assert s["dense|ALL"]["hit_rate@5"] == pytest.approx(0.5)
+    # Phase 9.4 : latences p50/p95 présentes dans mode|ALL
+    assert "latency_p50_ms" in s["dense|ALL"]
+    assert "latency_p95_ms" in s["dense|ALL"]
+    assert "latency_p50_ms" in s["sparse|ALL"]
+    assert "latency_p50_ms" in s["hybrid|ALL"]
 
 
 def test_artifacts_csv_and_md(tmp_path: Path):
@@ -95,13 +121,23 @@ def test_artifacts_csv_and_md(tmp_path: Path):
         "mode",
         "recall@5",
         "ndcg@5",
+        "precision@5",
+        "mrr@5",
+        "hit_rate@5",
+        "latency_ms",
         "retrieved_chunk_ids",
     ]
     assert len(rows) == 1 + 2 * 3  # 2 questions × 3 modes
+    # Vérifier une ligne de données a bien les 10 colonnes
+    assert len(rows[1]) == 10
     md = Path(result.md_path).read_text(encoding="utf-8")
     assert "| Mode | Catégorie |" in md
     assert "dense" in md and "hybrid" in md and "sparse" in md
     assert "Recall@5" in md and "NDCG@5" in md
+    assert "Precision@5" in md and "MRR@5" in md and "Hit Rate@5" in md
+    # Phase 9.4 : section latences dans le MD
+    assert "Latences de retrieval" in md
+    assert "p50 ms" in md and "p95 ms" in md
 
 
 def test_retries_on_transient_failure(tmp_path: Path):

@@ -36,7 +36,8 @@ pandas==2.2.3
 # Métriques de GENERATION (faithfulness/answer-relevancy) en complément des
 # métriques gelées Recall@5/NDCG@5 — ragas 0.4.4 (singletons _faithfulness/
 # _answer_relevance, le chemin canonique de evaluate()) + langchain-ollama
-# (judge qwen3:8b + embeddings bge-m3 locaux), 0 télémétrie, 0 appel cloud.
+# (judge local au choix — défaut qwen3.5:9b, Tache 9.1 — + embeddings bge-m3
+# locaux), 0 télémétrie, 0 appel cloud.
 ragas==0.4.4
 langchain-ollama==1.2.0
 

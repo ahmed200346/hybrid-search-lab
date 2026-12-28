@@ -90,6 +90,32 @@ def test_ndcg_at_k_graded():
     assert abs(ndcg_at_k(relevant, retrieved, k=5) - 1.0) < 0.01
 ```
 
+### `tests/unit/test_reranker.py` (Phase 9 — `httpx.MockTransport`, aucun serveur live)
+```python
+def test_rerank_reorders_by_relevance():
+    # /v1/rerank mocké : l'index 2 puis 0 en score décroissant
+    transport = httpx.MockTransport(lambda req: httpx.Response(
+        200, json={"results": [{"index": 2, "relevance_score": 0.97},
+                               {"index": 0, "relevance_score": 0.12}]}))
+    reranked = rerank(client=httpx.Client(transport=transport), query="...", hits=hits)
+    assert [r.chunk_id for r in reranked] == ["c3", "c1"]
+
+def test_reranker_down_explicite():
+    # service indisponible (502/timeout) → erreur explicite, JAMAIS de fallback
+    # silencieux (convention dense.py / local_llm.py : pas de dégradation muette)
+    ...
+```
+
+### Métriques complémentaires (Phase 9) — valeurs de référence calculées à la main
+```python
+def test_mrr_premier_resultat_rang_2():
+    # relevant = {c2}, retrieved = [c1, c2, ...] → RR = 1/2
+    assert mrr_at_k({"c2"}, ["c1", "c2", "c3"], k=5) == 0.5
+
+def test_hit_rate_aucun_pertinent():
+    assert hit_rate_at_k({"c9"}, ["c1", "c2", "c3"], k=3) == 0.0
+```
+
 ---
 
 ## 4. Tests d'Intégration
@@ -216,6 +242,7 @@ lint:
 | **Phase 4** (Retrieval) | `test_rrf_fusion.py`, `test_search_endpoint.py` | `make test-unit` + `test-integration` ✅ |
 | **Phase 5** (RAG) | `test_local_llm_prompt.py`, `test_ask_endpoint.py` | `make test-integration` ✅ |
 | **Phase 6** (Éval) | `test_metrics.py`, `test_eval_baseline.py` + créer `baseline.json` | `make test-eval` ✅ (Jalon 5) |
+| **Phase 9** (reranking) | `test_reranker.py`, nouvelles métriques (MRR / Precision@k / Hit Rate@k), extension endpoints search/ask | `make test-unit` ✅ |
 | **Toutes phases** | Pre-commit passe | `git commit` sans erreur ✅ |
 
 ---

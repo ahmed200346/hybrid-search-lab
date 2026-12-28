@@ -35,10 +35,11 @@
 
 | Risque | Mesure de mitigation |
 |--------|----------------------|
-| **Ré-entraînement involontaire** | Interdiction formelle (cahier des charges) — utiliser uniquement modèles pré-entraînés (bge-m3, qwen3:8b) |
+| **Ré-entraînement involontaire** | Interdiction formelle (cahier des charges) — utiliser uniquement modèles pré-entraînés (bge-m3, qwen3.5:9b) |
 | **Fuite de chunks dans les logs** | Désactiver le logging du texte des chunks en production ; logger seulement `chunk_id`, scores, latences |
 | **Biais de représentation** | Corpus BCT = régulateur unique → pas de diversité d'opinions. Documenter cette limite dans le README. |
 | **Qualité extraction PDF** | PDF scannés → OCR imparfait → bruit dans l'index. Marquer `texte_extractible: false` et exclure ou traiter à part. |
+| **Reranker / service externe (Phase 9)** | APIs de reranking cloud (Cohere, Jina…) **interdites** — même logique que le refus `:cloud` : le reranking s'exécute **en local** (llama-server + GGUF local). Intégrité du fichier modèle GGUF vérifiée (SHA-256) avant usage, même philosophie que le gate corpus. |
 
 ---
 
@@ -68,7 +69,7 @@ RÈGLES STRICTES :
 
 ### Badge obligatoire sur chaque réponse
 ```
-🤖 Modèle : qwen3:8b (local, Ollama)  |  📚 Corpus : BCT circulaires 2020-2024  |  ⚠️ Outil pédagogique — pas un avis juridique
+🤖 Modèle : qwen3.5:9b (local, Ollama)  |  📚 Corpus : BCT circulaires 2020-2024  |  ⚠️ Outil pédagogique — pas un avis juridique
 ```
 
 ### Disclaimer page d'accueil
