@@ -112,7 +112,7 @@ Liste des tâches et des phases (suivi d'avancement). Les protocoles du projet (
 - [x] Tâches 10.6 — Frontend : création, renommage (✏️), suppression (🗑️) ✅ (sidebar + CSS hover ; TypeScript compile)
 - [x] Tâches 10.7 — Tests unitaires : endpoints conversations + `/ask` ✅ (`tests/unit/test_conversations.py` ; fixes `Depends`/`Response`/`NameError`/dataclass frozen/création implicite)
 - [x] Tâches 10.8 — Documentation README + gates qualité ✅ (README racine/backend/frontend ; black/ruff/mypy/pytest + tsc/oxlint)
-- [ ] Tâches 10.9 — Push GitHub final + post LinkedIn *(prochaine étape — inventaire pré-push 10.7p ; suite 200/200 verte ; attente feu vert utilisateur)*
+- [x] Tâches 10.9 — Push GitHub final ✅ + post LinkedIn (brouillon fourni) *Push effectué et vérifié : commit **`8c73bb5`** (46 fichiers — 37 modifiés + 9 ajoutés dont `database/README.md`) → `origin/main` (`dc62b70..8c73bb5`, fast-forward sans force ; `git ls-remote origin main` confirme le remote à `8c73bb51cb3f…`). Inventaire conforme aux règles utilisateur : **pas de db / scripts / env / `.pytest_cache` / logs / models / PDF** — uniquement code source + data (manifestes `metadata.jsonl`/`validation_report.md`/`b*.jsonl`) + tests + skills/docs/eval. Audit contenu sensible (`Ahmed`/`C:\Users`) = **0 correspondance**. Suite **200/200** verte au moment du push. Post LinkedIn : brouillon fourni à l'utilisateur (à publier). **PROJET COMPLET : phases 0-10 toutes closeées et poussées — https://github.com/ahmed200346/hybrid-search-lab***
 
 ## 🔧 Correctifs post-10.8 (consolidés — validés terrain)
 
