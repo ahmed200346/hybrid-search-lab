@@ -8,7 +8,7 @@
 
 <p align="center">
   <b>Du PDF réglementaire validé à la recherche hybride et au RAG local — pipeline complet, API et évaluation</b><br/>
-  <i>Ingestion, double indexation (dense + sparse), fusion RRF, génération RAG citée, métriques gelées et significativité — 181 tests unitaires (services mockés)</i>
+  <i>Ingestion, double indexation (dense + sparse), fusion RRF, génération RAG citée, métriques gelées et significativité — 200 tests unitaires (services mockés)</i>
 </p>
 
 > [!NOTE]
@@ -83,7 +83,7 @@
 | **rank_bm25** (`BM25Okapi`) | Scoring lexical BM25 sur les tokens normalisés FR des chunks | `sparse.py`, `reindex.py`, `query_cli.py` | `0.2.2` |
 | **FastAPI + uvicorn** | API HTTP (6 endpoints), schéma OpenAPI natif (Swagger `/docs`), services injectables en test | `api/` | `fastapi 0.115.6`, `uvicorn 0.34.0` |
 | **ragas + langchain-ollama** | Métriques de génération (faithfulness / answer-relevancy) avec juge LLM local — 0 télémétrie | `ragas_report.py` | `ragas 0.4.4`, `langchain-ollama 1.2.0` |
-| **pytest** (+ `TestClient`) | Suite unitaire (fonctions pures + transports mockés + endpoints FastAPI — le test `/health` interroge Qdrant live) | `tests/unit/` (**181 tests**) | `pytest 8.3.4` — `python -m pytest tests/unit -q` |
+| **pytest** (+ `TestClient`) | Suite unitaire (fonctions pures + transports mockés + endpoints FastAPI — le test `/health` interroge Qdrant live) | `tests/unit/` (**200 tests**) | `pytest 8.3.4` — `python -m pytest tests/unit -q` |
 | **ruff / black / mypy** | Gates qualité statique (lint, formatage, types) | Tous les `.py` | `ruff 0.8.1`, `black 24.10.0`, `mypy 1.13.0` |
 
 > [!IMPORTANT]

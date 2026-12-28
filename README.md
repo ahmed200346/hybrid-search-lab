@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Qdrant-1.20.4-336791?style=for-the-badge" alt="Qdrant 1.20.4" />
   <img src="https://img.shields.io/badge/Ollama-local%20(bge--m3%20%2B%20qwen3)-111111?style=for-the-badge" alt="Ollama local" />
   <img src="https://img.shields.io/badge/corpus-19%20docs%20BCT-2ea44f?style=for-the-badge" alt="corpus 19 documents BCT" />
-  <img src="https://img.shields.io/badge/tests-181%20unitaires-8A2BE2?style=for-the-badge" alt="181 tests unitaires" />
+  <img src="https://img.shields.io/badge/tests-200%20unitaires-8A2BE2?style=for-the-badge" alt="200 tests unitaires" />
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@ Ce que le projet démontre :
 - **Interface web complète** : Search Playground (4 colonnes), Chat RAG (sources + latences + modèles locaux + métriques par réponse + **historique des conversations persistant** SQLite), Benchmark Dashboard (runs réels),
 - **Complément RAGAS** sur la génération (faithfulness / answer-relevancy, juge LLM local qwen3.5:9b).
 
-**Statut du projet : complet** — pipeline, API, interface, évaluation et documentation livrés : **181 tests unitaires** (184 collectés — 3 échecs préexistants CORS/rerank consignés, en investigation), gates qualité (ruff / black / mypy côté Python ; tsc strict / oxlint côté frontend), reproductible de zéro (sections [Démarrage rapide](#-démarrage-rapide--tester-le-site-web) et [Installation](#-installation-configuration-et-démarrage-de-zéro)).
+**Statut du projet : complet** — pipeline, API, interface, évaluation et documentation livrés : **200 tests unitaires, suite entièrement verte (200/200)**, gates qualité (ruff / black / mypy côté Python ; tsc strict / oxlint côté frontend), reproductible de zéro (sections [Démarrage rapide](#-démarrage-rapide--tester-le-site-web) et [Installation](#-installation-configuration-et-démarrage-de-zéro)).
 
 ---
 
@@ -117,7 +117,7 @@ data/raw/*.pdf (19 documents BCT officiels — gate qualité : whitelist, intég
 | `database/` | Historique des conversations du Chat RAG (SQLite **runtime**, gitignoré — séparé du corpus BCT) | `conversations.db` (runtime) | [`database/README.md`](database/README.md) |
 | `frontend/` | Interface React : Search Playground, Chat RAG, Benchmark Dashboard | — | [`frontend/README.md`](frontend/README.md) |
 | `test/` | Jeu de test **manuel** de l'agent (questions du site + réponses de référence) | `QUESTIONS_TEST_MANUEL.md` | [`test/README.md`](test/README.md) |
-| `tests/unit/` | 181 tests unitaires (services mockés — services mockés — exception : le test `/health` interroge Qdrant live) | — | [`TECHNIQUE.md`](TECHNIQUE.md) |
+| `tests/unit/` | 200 tests unitaires (services mockés — services mockés — exception : le test `/health` interroge Qdrant live) | — | [`TECHNIQUE.md`](TECHNIQUE.md) |
 
 ### 📂 Arborescence & rôles
 
@@ -134,9 +134,10 @@ HybridSearch/
 │   ├── processed/          ← 📦 Les artefacts (régénérables, gitignorés) : pages, chunks, BM25
 │   └── qdrant/             ← 🗄️ Le stockage vectoriel du serveur Qdrant (WSL)
 ├── database/               ← 💬 Historique des conversations du Chat RAG (SQLite runtime, gitignoré — schéma mermaid dans son README)
+├── docs/screenshots/       ← 📸 Captures des 3 vues frontend (aperçu ci-dessous, section « Interface web »)
 ├── eval/                   ← 🎯 L'évaluation : jeu gelé 36q + validation indépendante 17q + dev 5q
 ├── test/                   ← 🧪 Jeu de test manuel de l'agent (README + scénario : questions + réponses de référence)
-├── tests/unit/             ← 🧪 181 tests unitaires (services mockés)
+├── tests/unit/             ← 🧪 200 tests unitaires (services mockés)
 └── frontend/               ← 🖥️ Le frontend React
     ├── src/api/client.ts       (client API typé — fetch natif, zéro dépendance)
     ├── src/App.tsx             (coquille : statut API/Qdrant/modèles + navigation 3 onglets + thème clair/sombre)
@@ -207,7 +208,7 @@ Pour tester l'agent lui-même (questions + réponses attendues) : dossier **[tes
 | **FastAPI + uvicorn** | API HTTP (8 endpoints), schéma OpenAPI natif (Swagger `/docs`), CORS restreint | `backend/api/` | `fastapi 0.115.6`, `uvicorn 0.34.0` |
 | **ragas + langchain-ollama** | Complément d'évaluation de la génération (faithfulness / answer-relevancy), juge LLM local — 0 télémétrie | `ragas_report.py`, `answer_metrics.py` | `ragas 0.4.4`, `langchain-ollama 1.2.0` |
 | **React 19 + TypeScript 7 + Vite 8 + Recharts 3.11.3** (Node 24) | Frontend local : client API typé, 3 vues, recharts en chunk lazy | `frontend/` | `npm run dev` → http://localhost:5173 |
-| **pytest** (+ `hypothesis`, `MockTransport`, `TestClient`) | Suite unitaire (181 tests, services mockés) | `tests/unit/` | `pytest 8.3.4` |
+| **pytest** (+ `hypothesis`, `MockTransport`, `TestClient`) | Suite unitaire (200 tests, services mockés) | `tests/unit/` | `pytest 8.3.4` |
 | **ruff / black / mypy** | Gates qualité statique (lint, formatage, types) | Tous les `.py` | `ruff 0.8.1`, `black 24.10.0`, `mypy 1.13.0` |
 
 ---
@@ -315,7 +316,7 @@ Le backend n'accepte que les origines `localhost:5173` / `127.0.0.1:5173` (CORS 
 ### 7. Vérifier que tout fonctionne
 
 ```powershell
-.\env\Scripts\python.exe -m pytest tests\unit -q                                   # 181 tests (services mockés)
+.\env\Scripts\python.exe -m pytest tests\unit -q                                   # 200 tests (services mockés)
 .\env\Scripts\python.exe backend\retrieval\query_cli.py --query "règles de contrôle interne blanchiment" --top-k 5
 curl -X POST http://127.0.0.1:8000/evaluate -H "Content-Type: application/json" -d "{\"dataset\": \"frozen\"}"
 ```
@@ -337,6 +338,26 @@ Trois vues sur **http://localhost:5173** (statut API / Qdrant / modèles affich�
 | **Search Playground** | Une requête → **4 colonnes Dense / Sparse / Hybride / Hybride+Rerank en parallèle** (un mode en échec n'emporte pas les autres), top-k 3/5/10, cartes de hits : rang, score, source (circulaire/doc/article/page/chunk), **rangs par source en hybrid**, score cross-encoder en hybrid+rerank, extrait dépliable |
 | **Chat RAG** | Discussion question/réponse : dropdown des **modèles de génération locaux** (`GET /models` — embedding/reranker filtrés) + mode de retrieval, réponse **citée** avec badge pédagogique, **sources** (circ./article/page/chunk/score), **latences** retrieval/génération/total, refus signalés — **métriques par réponse** : Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5 réels si la question appartient au jeu gelé (chip), couverture des citations, bouton « 🧮 Évaluer la réponse » (RAGAS à la demande, juge local qwen3.5:9b ~2-5 min) |
 | **Benchmark Dashboard** | Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5 par mode × catégorie (Recharts), alimentés par un **run réel de `/evaluate`** au clic (jeu gelé 36q ou validation 17q — aucun chiffre figé dans le bundle), tableau détaillé + pointeurs vers les artefacts IC 95 % / Wilcoxon |
+
+### 📸 Aperçu des trois vues
+
+**🔎 Search Playground — une requête, quatre modes en parallèle**
+
+![Search Playground : colonnes Dense (score cosinus), Sparse (BM25) et Hybride (RRF) sur une même requête LCB-FT](docs/screenshots/search-playground.png)
+
+> À observer : le même hit nº1 (`bct_2018_09`, score dense 0,7140) remonte en hybride avec ses rangs par source (**dense 1 · sparse 2**) — l'arbitrage RRF est lisible sans quitter la page. La 4ᵉ colonne **Hybride + Rerank** (score cross-encoder) se trouve juste en dessous.
+
+**💬 Chat RAG — réponse citée, historique persistant et métriques à la demande**
+
+![Chat RAG : historique des conversations à gauche, réponse citée [S1] avec sources et boutons d'évaluation RAGAS / retrieval](docs/screenshots/chat-rag.png)
+
+> À observer : la barre latérale (conversations persistées, restaurées au rechargement), la réponse **citée** avec badge pédagogique, les latences retrieval/génération, les sources (`chunk_id` + score + ✅ si citée dans la réponse) et les boutons **« Évaluer la réponse » (RAGAS)** et **« Juger le retrieval »**.
+
+**📊 Benchmark Dashboard — les runs réels, aucun chiffre figé**
+
+![Benchmark Dashboard : Recall@5 et NDCG@5 par mode et par catégorie, run de validation indépendante (17 questions)](docs/screenshots/benchmark-dashboard.png)
+
+> À observer : Recall@5 / NDCG@5 par mode × catégorie issus d'un **run réel** de `/evaluate` au clic (sélecteur : jeu gelé 36q ou validation indépendante 17q — capture illustrée sur la validation). Le tableau détaillé et les artefacts IC 95 % / Wilcoxon sont en dessous.
 
 Chaque réponse du Chat RAG porte le badge : *🤖 modèle (local, Ollama) · 📚 corpus BCT · ⚠️ outil pédagogique — pas un avis juridique*.
 
@@ -402,13 +423,13 @@ Ce projet a été **construit et validé par des skills de développement** — 
 |---|---|
 | [`project_tracking`](.opencode/skills/project_tracking.md) | Suivi tâche par tâche (`Tâches i.j`) : chaque tâche validée est consignée avec ses preuves — la liste de tâches + phases fait foi de l'avancement |
 | [`code_quality`](.opencode/skills/code_quality.md) | Gates de qualité statique avant toute validation : `py_compile` / ruff / black / mypy (Python), tsc strict + oxlint (frontend) — verdicts consignés par tâche |
-| [`testing_strategy`](.opencode/skills/testing_strategy.md) | Pyramide de tests anti-régression silencieuse : unitaires (services mockés — aucun Ollama/Qdrant live), intégration, régression d'évaluation, smoke E2E — **181 tests** |
+| [`testing_strategy`](.opencode/skills/testing_strategy.md) | Pyramide de tests anti-régression silencieuse : unitaires (services mockés — aucun Ollama/Qdrant live), intégration, régression d'évaluation, smoke E2E — **200 tests** |
 | [`data_ethics`](.opencode/skills/data_ethics.md) | Éthique des données : 100 % local (modèles `:cloud`/`-cloud` refusés), scan PII avant chunking (blocage sur upload), audit des requêtes `/ask` (rétention 30 j), badge pédagogique |
 | [`evaluation_protocol`](.opencode/skills/evaluation_protocol.md) | Protocole d'évaluation anti-biais : métriques figées (Recall@5 / NDCG@5, k=5), jeu de test **gelé avant toute métrique** (tags git), IC 95 % + Wilcoxon, aucun tuning sur le test |
 | [`corpus_validation`](.opencode/skills/corpus_validation.md) | Quality gate du corpus : whitelist des sources officielles (bct.gov.tn), intégrité SHA-256, métadonnées croisées avec les PDF réels (page 1), statuts + rapport |
 
 > [!NOTE]
-> **Le projet a été fait et validé par ces skills** : chaque phase livre ses preuves (181 tests, artefacts, gates verts), l'évaluation est gelée avant toute métrique, et l'éthique (local uniquement, PII, audit) est appliquée par conception. C'est cette méthodologie qui rend les résultats crédibles — publiés tels quels, limites consignées ([`TECHNIQUE.md`](TECHNIQUE.md)).
+> **Le projet a été fait et validé par ces skills** : chaque phase livre ses preuves (200 tests, artefacts, gates verts), l'évaluation est gelée avant toute métrique, et l'éthique (local uniquement, PII, audit) est appliquée par conception. C'est cette méthodologie qui rend les résultats crédibles — publiés tels quels, limites consignées ([`TECHNIQUE.md`](TECHNIQUE.md)).
 
 ---
 
@@ -428,7 +449,7 @@ Résumé — le tableau complet (15 limites, par domaine) est dans [`TECHNIQUE.m
 
 ```bash
 # évaluation (serveurs requis)
-.\env\Scripts\python.exe -m pytest tests\unit -q                                  # 181 tests
+.\env\Scripts\python.exe -m pytest tests\unit -q                                  # 200 tests
 curl -X POST http://127.0.0.1:8000/evaluate -H "Content-Type: application/json" -d "{\"dataset\": \"frozen\"}"
 .\env\Scripts\python.exe backend\evaluation\jalon5_report.py                      # IC 95 % + Wilcoxon
 .\env\Scripts\python.exe backend\evaluation\ragas_report.py                       # complément RAGAS

@@ -37,7 +37,7 @@ npm install        # une fois
 npm run dev        # http://localhost:5173
 ```
 
-Vérifications : `npm run build` (tsc strict + vite — recharts isolés en chunk lazy, bundle initial 230,9 kB + dashboard 434,8 kB) · `npm run lint` (oxlint, exit 0) · CORS vérifié en réel · suite backend 181 passed / 184 collectés (3 échecs préexistants CORS ×2 + rerank reorder — en investigation).
+Vérifications : `npm run build` (tsc strict + vite — recharts isolés en chunk lazy, bundle initial 230,9 kB + dashboard 434,8 kB) · `npm run lint` (oxlint, exit 0) · CORS vérifié en réel · suite backend 200 passed / 200 collectés (suite entièrement verte).
 
 > [!NOTE]
 > Chaque réponse du Chat RAG porte le badge « 🤖 modèle (local, Ollama) · 📚 corpus BCT · ⚠️ outil pédagogique — pas un avis juridique ». Les modèles d'embedding/reranking (bge-m3, bge-reranker-v2-m3) sont **filtrés** depuis la Tâche 9.1 : le dropdown ne liste que les modèles de génération (l'ancien échec 502 par sélection n'est plus atteignable ; un `/ask` direct avec un tel modèle renvoie un 400 explicite).

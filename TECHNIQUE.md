@@ -81,7 +81,7 @@ docker run -d --name qdrant-hybridsearch -p 6333:6333 -p 6334:6334 -v ./data/qdr
 cd frontend ; npm install ; npm run dev                    # http://localhost:5173
 
 # évaluation
-.\env\Scripts\python.exe -m pytest tests\unit -q           # 181 tests
+.\env\Scripts\python.exe -m pytest tests\unit -q           # 200 tests
 curl -X POST http://127.0.0.1:8000/evaluate -H "Content-Type: application/json" -d "{\"dataset\": \"frozen\"}"
 .\env\Scripts\python.exe backend\evaluation\jalon5_report.py   # IC 95 % + Wilcoxon
 .\env\Scripts\python.exe backend\evaluation\ragas_report.py    # complément faithfulness/relevancy
@@ -93,6 +93,6 @@ curl -X POST http://127.0.0.1:8000/evaluate -H "Content-Type: application/json" 
 
 ## 🧪 Qualité
 
-- **181 tests unitaires** backend (`tests/unit/`, services mockés — exception : le test `/health` interroge Qdrant live, donc sensible à l'état du service ; 184 collectés, 3 échecs préexistants CORS/rerank consignés)
+- **200 tests unitaires** backend (`tests/unit/`, services mockés — exception : le test `/health` interroge Qdrant live, donc sensible à l'état du service ; suite entièrement verte, 200/200)
 - Gates qualité à chaque livraison (lint / formatage / types) : `py_compile` / `ruff` / `black` / `mypy` ; frontend : `tsc` strict + oxlint
 - Frontend : `npm run build` + `npm run lint` (0 vulnérabilité npm install ; recharts isolés en chunk lazy)
