@@ -169,7 +169,7 @@ docker run -d --name qdrant-hybridsearch -p 6333:6333 -p 6334:6334 -v ./data/qdr
 # 3.5 — Reranker bge-reranker-v2-m3 (Docker, conteneur isolé, port 8081)
 #     Modèle local : bge-reranker-v2-m3 Q8_0 (GGUF 636 Mo, 568M params, arch bert)
 #     Le GGUF doit être placé dans models/bge-reranker-v2-m3-Q8_0.gguf (extrait du blob Ollama pullé)
-docker run -d --name reranker-bct -p 127.0.0.1:8081:8081 -v ./models:/models:ro ghcr.io/ggml-org/llama.cpp:server -m /models/bge-reranker-v2-m3-Q8_0.gguf --reranking -c 2048 -b 2048 -ub 2048 --host 0.0.0.0 --port 8081
+docker run -d --name reranker-bct --gpus all -p 127.0.0.1:8081:8081 -v ./models:/models:ro ghcr.io/ggml-org/llama.cpp:server-cuda -m /models/bge-reranker-v2-m3-Q8_0.gguf --reranking -ngl 99 -c 2048 -b 2048 -ub 2048 --host 0.0.0.0 --port 8081
 
 # 4 — Corpus + index : reconstruction LOCALE de tout (PDF, chunks, Qdrant, BM25)
 #     (déposer d'abord les 19 PDF BCT dans data/raw/ d'après le manifeste — les PDF sont exclus du git)
@@ -225,7 +225,7 @@ Procédure complète pour relancer ce projet **sur une machine vierge** (ou apr�
 | **Node.js + npm** | Node 24 / npm 11 | frontend (Vite) |
 | **Ollama** | [ollama.com](https://ollama.com) — service `localhost:11434` | embeddings **bge-m3** + génération **qwen3.5:9b** |
 | **Qdrant** (serveur) | v1.20.4 — **Docker** (recommandé) ou binaire officiel (WSL/Linux) | index vectoriel dense, `localhost:6333` |
-| **Reranker bge-reranker-v2-m3** | Docker — `ghcr.io/ggml-org/llama.cpp:server` | reranking cross-encoder local, port 8081 (mode `hybrid_rerank`) |
+| **Reranker bge-reranker-v2-m3** | Docker — `ghcr.io/ggml-org/llama.cpp:server-cuda` (GPU : `--gpus all` + `-ngl 99`) | reranking cross-encoder local, port 8081 (mode `hybrid_rerank`) |
 | **Docker / Docker Desktop** | — | chemin documenté : Qdrant et reranker en **conteneurs isolés** (stockage `data/qdrant/`, modèle `models/`) |
 
 > [!NOTE]
@@ -270,11 +270,14 @@ Le reranker est un **modèle local comme les autres** : GGUF `bge-reranker-v2-m3
 #   4bf51534d8d1aebced4de6eca4a8a39bd207170b42e3dcffa7718d194771a713
 #   (contrôle : Get-FileHash models\bge-reranker-v2-m3-Q8_0.gguf)
 
-# Lancer le conteneur reranker (port 8081, GPU NVIDIA via -ngl si disponible)
-docker run -d --name reranker-bct -p 127.0.0.1:8081:8081 -v ./models:/models:ro ghcr.io/ggml-org/llama.cpp:server -m /models/bge-reranker-v2-m3-Q8_0.gguf --reranking -c 2048 -b 2048 -ub 2048 --host 0.0.0.0 --port 8081
+# Lancer le conteneur reranker sur GPU (port 8081 ; offload complet des couches via -ngl 99)
+docker run -d --name reranker-bct --gpus all -p 127.0.0.1:8081:8081 -v ./models:/models:ro ghcr.io/ggml-org/llama.cpp:server-cuda -m /models/bge-reranker-v2-m3-Q8_0.gguf --reranking -ngl 99 -c 2048 -b 2048 -ub 2048 --host 0.0.0.0 --port 8081
 ```
 
 Vérification : `http://127.0.0.1:8081/v1/rerank` répond à un `POST` avec `query` + `documents`.
+
+> [!NOTE] Image CUDA + repli CPU
+> L'image `ghcr.io/ggml-org/llama.cpp:server-cuda` (~7 Go) est téléchargée au premier `docker run` (ou `docker pull ghcr.io/ggml-org/llama.cpp:server-cuda`). **Sans GPU NVIDIA**, utiliser l'image CPU `ghcr.io/ggml-org/llama.cpp:server` **sans** `--gpus all` ni `-ngl 99` — le mode `hybrid_rerank` fonctionne alors mais ~8× plus lentement (rerank de 20 documents ≈ 25 s sur CPU vs **0,32 s** sur GPU RTX 5050).
 
 > [!NOTE]
 > Les scripts utilitaires WSL utilisés pendant le développement sont volontairement **hors du dépôt** (chemins absolus machine-spécifiques) — Docker est le chemin documenté (une commande, cross-platform).
@@ -337,7 +340,7 @@ Trois vues sur **http://localhost:5173** (statut API / Qdrant / modèles affich�
 |---|---|
 | **Search Playground** | Une requête → **4 colonnes Dense / Sparse / Hybride / Hybride+Rerank en parallèle** (un mode en échec n'emporte pas les autres), top-k 3/5/10, cartes de hits : rang, score, source (circulaire/doc/article/page/chunk), **rangs par source en hybrid**, score cross-encoder en hybrid+rerank, extrait dépliable |
 | **Chat RAG** | Discussion question/réponse : dropdown des **modèles de génération locaux** (`GET /models` — embedding/reranker filtrés) + mode de retrieval, réponse **citée** avec badge pédagogique, **sources** (circ./article/page/chunk/score), **latences** retrieval/génération/total, refus signalés — **métriques par réponse** : Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5 réels si la question appartient au jeu gelé (chip), couverture des citations, bouton « 🧮 Évaluer la réponse » (RAGAS à la demande, juge local qwen3.5:9b ~2-5 min) |
-| **Benchmark Dashboard** | Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5 par mode × catégorie (Recharts), alimentés par un **run réel de `/evaluate`** au clic (jeu gelé 36q ou validation 17q — aucun chiffre figé dans le bundle), tableau détaillé + pointeurs vers les artefacts IC 95 % / Wilcoxon |
+| **Benchmark Dashboard** | Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5 par **4 modes (dense / sparse / hybrid / hybrid_rerank)** × catégorie (Recharts), alimentés par un **run réel de `/evaluate`** au clic (jeu gelé 36q ou validation 17q — aucun chiffre figé dans le bundle), tableau détaillé + pointeurs vers les artefacts IC 95 % / Wilcoxon. **Le mode `hybrid_rerank` (fusion RRF + reranker cross-encoder) est désormais évalué ici** — il surclasse `hybrid` sur le classement (NDCG/MRR) |
 
 ### 📸 Aperçu des trois vues
 
@@ -353,11 +356,11 @@ Trois vues sur **http://localhost:5173** (statut API / Qdrant / modèles affich�
 
 > À observer : la barre latérale (conversations persistées, restaurées au rechargement), la réponse **citée** avec badge pédagogique, les latences retrieval/génération, les sources (`chunk_id` + score + ✅ si citée dans la réponse) et les boutons **« Évaluer la réponse » (RAGAS)** et **« Juger le retrieval »**.
 
-**📊 Benchmark Dashboard — les runs réels, aucun chiffre figé**
+**📊 Benchmark Dashboard — les runs réels, aucun chiffre figé (4 modes dont hybrid_rerank)**
 
-![Benchmark Dashboard : Recall@5 et NDCG@5 par mode et par catégorie, run de validation indépendante (17 questions)](docs/screenshots/benchmark-dashboard.png)
+![Benchmark Dashboard : Recall@5 et NDCG@5 par mode (dense / sparse / hybrid / hybrid_rerank) et par catégorie, run réel de /evaluate](docs/screenshots/benchmark-dashboard.png)
 
-> À observer : Recall@5 / NDCG@5 par mode × catégorie issus d'un **run réel** de `/evaluate` au clic (sélecteur : jeu gelé 36q ou validation indépendante 17q — capture illustrée sur la validation). Le tableau détaillé et les artefacts IC 95 % / Wilcoxon sont en dessous.
+> À observer : Recall@5 / NDCG@5 par **4 modes** × catégorie issus d'un **run réel** de `/evaluate` au clic (sélecteur : jeu gelé 36q ou validation indépendante 17q). **Le 4ᵉ mode `hybrid_rerank` (fusion RRF + reranker cross-encoder `bge-reranker-v2-m3`) est désormais évalué ici** : il remonte le chunk le plus pertinent en tête et surclasse `hybrid` sur le classement — NDCG 0,6662 → 0,7309 et MRR 0,6866 → 0,7602 sur le jeu gelé, Recall@5 1,0 sur le set B. Le tableau détaillé et les artefacts IC 95 % / Wilcoxon sont en dessous.
 
 Chaque réponse du Chat RAG porte le badge : *🤖 modèle (local, Ollama) · 📚 corpus BCT · ⚠️ outil pédagogique — pas un avis juridique*.
 

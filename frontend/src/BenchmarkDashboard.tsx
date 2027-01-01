@@ -24,7 +24,7 @@ import {
  * (artefacts), pointés en note — /evaluate ne les renvoie pas.
  */
 
-const MODES = ["dense", "sparse", "hybrid"] as const;
+const MODES = ["dense", "sparse", "hybrid", "hybrid_rerank"] as const;
 const CATEGORIES = [
   { key: "semantic", label: "Sémantique", color: "#4c8eda" },
   { key: "keyword", label: "Mots-clés", color: "#d29922" },
@@ -88,8 +88,8 @@ function BenchmarkDashboard({ theme }: { theme: "dark" | "light" }) {
         </button>
         {running && (
           <span className="hint">
-            Run réel de /evaluate — ≈ 76 s (jeu gelé, 108 recherches) ou ≈ 32 s
-            (validation, 51 recherches)…
+            Run réel de /evaluate — ≈ 100 s (jeu gelé, 144 recherches, 4 modes
+            dont hybrid_rerank) ou ≈ 45 s (validation, 68 recherches)…
           </span>
         )}
         {error && <span className="col-error">⚠️ {error}</span>}

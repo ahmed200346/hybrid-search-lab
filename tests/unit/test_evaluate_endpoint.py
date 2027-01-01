@@ -42,7 +42,12 @@ def _write_gt(path: Path) -> None:
 
 
 def _fake_search(question: str, mode: str, top_k: int) -> list[str]:
-    return {"dense": ["a"], "sparse": ["c"], "hybrid": ["a", "c"]}[mode][:top_k]
+    return {
+        "dense": ["a"],
+        "sparse": ["c"],
+        "hybrid": ["a", "c"],
+        "hybrid_rerank": ["c", "a"],
+    }[mode][:top_k]
 
 
 def _service(tmp_path: Path, **overrides) -> eval_mod.EvaluateService:
@@ -97,6 +102,21 @@ def test_run_hand_computed_metrics_and_aggregation(tmp_path: Path):
     assert s["hybrid|keyword"]["precision@5"] == pytest.approx(0.2)
     assert s["hybrid|keyword"]["mrr@5"] == pytest.approx(0.5)
     assert s["hybrid|keyword"]["hit_rate@5"] == pytest.approx(1.0)
+    # hybrid_rerank Q1 : ["c","a"] vs relevant ["a"] -> a en position 2
+    assert s["hybrid_rerank|semantic"]["hit_rate@5"] == pytest.approx(1.0)
+    # MRR@5 = 1/rang du 1er pertinent = 1/2 = 0.5 (a en position 2)
+    # NDCG@5 = DCG/IDCG : DCG = 2/log2(3) (gain 2 en pos.2) ; IDCG = 2/log2(2)+1/log2(3)
+    #           (ordre idéal {a:2, b:1}) -> 1.2619/2.6309 = 0.4796
+    assert s["hybrid_rerank|semantic"]["mrr@5"] == pytest.approx(0.5)
+    assert s["hybrid_rerank|semantic"]["ndcg@5"] == pytest.approx(
+        (2 / math.log2(3)) / (2 + 1 / math.log2(3)), abs=1e-3
+    )
+    # hybrid_rerank Q2 : ["c","a"] vs relevant ["c"] -> c en position 1
+    assert s["hybrid_rerank|keyword"]["mrr@5"] == pytest.approx(1.0)
+    assert s["hybrid_rerank|keyword"]["hit_rate@5"] == pytest.approx(1.0)
+    # global hybrid_rerank : moyenne(Q1, Q2)
+    assert s["hybrid_rerank|ALL"]["hit_rate@5"] == pytest.approx(1.0)
+    assert s["hybrid_rerank|ALL"]["n"] == 2
     # global dense : moyenne(Q1 dense 0.2, Q2 dense 0.0)
     assert s["dense|ALL"]["precision@5"] == pytest.approx(0.1)
     assert s["dense|ALL"]["mrr@5"] == pytest.approx(0.5)
@@ -127,12 +147,12 @@ def test_artifacts_csv_and_md(tmp_path: Path):
         "latency_ms",
         "retrieved_chunk_ids",
     ]
-    assert len(rows) == 1 + 2 * 3  # 2 questions × 3 modes
+    assert len(rows) == 1 + 2 * 4  # 2 questions × 4 modes
     # Vérifier une ligne de données a bien les 10 colonnes
     assert len(rows[1]) == 10
     md = Path(result.md_path).read_text(encoding="utf-8")
     assert "| Mode | Catégorie |" in md
-    assert "dense" in md and "hybrid" in md and "sparse" in md
+    assert "dense" in md and "hybrid" in md and "hybrid_rerank" in md and "sparse" in md
     assert "Recall@5" in md and "NDCG@5" in md
     assert "Precision@5" in md and "MRR@5" in md and "Hit Rate@5" in md
     # Phase 9.4 : section latences dans le MD
@@ -198,6 +218,7 @@ def test_endpoint_with_injected_service(tmp_path: Path):
         assert body["n_questions"] == 2
         assert body["k"] == 5
         assert "dense|ALL" in body["summary"]
+        assert "hybrid_rerank|ALL" in body["summary"]
         assert body["csv_path"].endswith("results_detailed.csv")
         assert body["duration_s"] >= 0
         # dataset invalide -> validation FastAPI 422

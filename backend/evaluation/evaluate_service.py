@@ -47,7 +47,9 @@ DEFAULT_MD = _ROOT / "eval" / "summary_table.md"
 DEFAULT_MD_SET_B = _ROOT / "eval" / "summary_table_setb.md"
 
 K = 5  # figé par le protocole d'évaluation
-MODES = ("dense", "sparse", "hybrid")
+MODES = ("dense", "sparse", "hybrid", "hybrid_rerank")
+# hybrid_rerank requiert le serveur de reranking (llama-server, port 8081,
+# conteneur `reranker-bct`) : voir backend/README §3.5 et /health (reranker_error).
 DATASETS = ("frozen", "validation_b")
 
 # Fonction de recherche : (question, mode, top_k) -> chunk_ids ordonnés.
