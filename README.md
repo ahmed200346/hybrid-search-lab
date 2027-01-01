@@ -388,10 +388,14 @@ Exemples express :
 |---|---|---:|---:|
 | A gelé (36q) | dense | 0,7454 | 0,6309 |
 | | sparse | 0,7824 | 0,6394 |
-| | **hybrid** | **0,8287** | **0,6662** |
+| | hybrid | 0,8287 | 0,6662 |
+| | **hybrid_rerank** | **0,8380** | **0,7309** |
 | B validation (17q) | dense | 0,8824 | 0,6752 |
 | | sparse | 0,8235 | 0,7080 |
-| | **hybrid** | **0,8824** | **0,7795** |
+| | hybrid | 0,8824 | 0,7795 |
+| | **hybrid_rerank** | **1,0000** | **0,8448** |
+
+*`hybrid_rerank` (4ᵉ mode, **adopté Phase 11** — règle pré-enregistrée NDCG ≥ +0,03 satisfaite : +0,065 sur A) nécessite le reranker cross-encoder `bge-reranker-v2-m3` (conteneur Docker, port 8081) — mode **additif opt-in** ; la baseline `hybrid` reste le mode par défaut (`/search`, `/ask`). Meilleur classement : NDCG 0,6662 → 0,7309 (A) et Recall@5 1,0 (B), MRR 0,6866 → 0,7602 (A).*
 
 > [!NOTE]
 > **Métriques complémentaires (Phase 9.3)** : `Precision@5`, `MRR@5` et `Hit Rate@5` sont également collectées pour chaque question/mode dans `eval/results_detailed.csv` et `eval/summary_table.md` — additif, formules Recall@5 / NDCG@5 gelées inchangées. MRR@5 est la métrique clé pour évaluer le gain du reranking (position du premier résultat pertinent).
