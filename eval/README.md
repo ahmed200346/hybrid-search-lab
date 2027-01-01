@@ -13,7 +13,7 @@
 | `questions_v1.jsonl` | **Jeu de test 36 questions** : 18 sémantiques + 18 mots-clés (~50/50), couverture des 19 documents du corpus |
 | `ground_truth.jsonl` | Vérité terrain 🔒 **GELÉE** — tag git `eval/v1.2` (hash `48a70548…`) : 52 chunks notés 2 + 93 notés 1. Historique des gels : v1 (annotation initiale + relecture humaine) → v1.1 (juge LLM sur la précision, 3 corrections de scores) → **v1.2** (triple vérification : précision re-jugée, recall, answerabilité — 6 ajouts arbitrés sur lecture du texte complet). **Aucune métrique calculée à aucun gel** (zéro p-hacking) ; justifications embarquées (`correction_v1_1` / `correction_v1_2`) |
 | `dev_set_v1.jsonl` + `dev_ground_truth_v1.jsonl` | **Dev set 5 questions** (annotations corpus-seul) : réservé au tuning, **jamais** dans les métriques gelées — règle anti-biais |
-| `results_detailed.csv` / `results_detailed_setb.csv` | Scores **par question** (108 / 51 lignes = 36q ou 17q × 3 modes) : `recall@5`, `ndcg@5`, `precision@5`, `mrr@5`, `hit_rate@5` + `retrieved_chunk_ids` — artefact anti-biais (pas seulement des moyennes) |
+| `results_detailed.csv` / `results_detailed_setb.csv` | Scores **par question** (144 / 68 lignes = 36q ou 17q × 4 modes : dense/sparse/hybrid/hybrid_rerank) : `recall@5`, `ndcg@5`, `precision@5`, `mrr@5`, `hit_rate@5` + `retrieved_chunk_ids` — artefact anti-biais (pas seulement des moyennes) |
 | `summary_table.md` / `summary_table_setb.md` | Tableaux finaux mode × catégorie, avec colonnes IC 95 % + section significativité |
 | `statistical_tests.json` | IC 95 % (bootstrap 1000 rééchantillonnages questions, seed 42) + Wilcoxon signed-rank paired (α=0,05) — format machine |
 | `ragas_report.json` / `ragas_report.md` | Complément RAGAS sur la **génération** : faithfulness 0,8464 / answer-relevancy 0,7982 (judge qwen3:8b local, subset 10q) |
@@ -109,13 +109,13 @@ Artefacts : `dev_ground_truth_v1.jsonl` (annotations du dev set, corpus-seul) et
 
 **Candidat évalué** : `hybrid_rerank` (mode additif, opt-in via `/search` et `/ask`) — pool RRF profond (`max(10, 4×top_k)`) → fusion RRF → cross-encoder `bge-reranker-v2-m3` Q8_0 (llama-server Docker port 8081) → top_k.
 
-**Règle de décision pré-enregistrée** (avant toute mesure) : adopté ssi NDCG@5 gelé A (`hybrid_rerank`) ≥ `hybrid` + 0,03 ET aucune catégorie en régression > 0,05. **Résultat** : le mode `hybrid_rerank` est fonctionnel et disponible, mais n'a pas été inclus dans le run d'évaluation en lot (36q A + 17q B) — les résultats publiés (hybrid R@5 0,8287/NDCG 0,6662 sur A ; 0,8824/0,7795 sur B) concernent les 3 modes de base (dense/sparse/hybrid), reproductibles à l'identique.
+**Règle de décision pré-enregistrée** (avant toute mesure) : adopté ssi NDCG@5 gelé A (`hybrid_rerank`) ≥ `hybrid` + 0,03 ET aucune catégorie en régression > 0,05. **Résultat (Phase 11 — `hybrid_rerank` désormais évalué en lot via `/evaluate`)** : règle **satisfaite**, mode **adopté** — gelé A : NDCG 0,6662 → **0,7309** (+0,065 ≥ +0,03), MRR 0,6866 → **0,7602**, sans régression de catégorie (sémantique 0,604 → 0,665 ; keyword 0,729 → 0,797) ; validation B : Recall@5 **1,0**, NDCG 0,780 → **0,845**. `hybrid_rerank` est inclus dans les artefacts `/evaluate` (`results_detailed.csv` / `summary_table.md`, **4 modes**). *Le tableau « Résultats comparés » ci-dessus + `results_comparison.json` / `statistical_tests.json` restent le record historique du baseline 3 modes (dense/sparse/hybrid, run jalon5) ; `hybrid_rerank` étant ajouté ultérieurement (Phase 11), ses résultats complets sont dans `summary_table.md` / `results_detailed.csv` (4 modes).*
 
 **Métriques IR additives (Phase 9.3)** : Precision@5, MRR@5, Hit Rate@5 + courbes Recall@k/NDCG@k (k ∈ {1,3,5,10}) — implémentées dans `backend/evaluation/metrics.py` (module pur, formules gelées inchangées), collectées pour chaque question/mode dans `results_detailed.csv` et `summary_table.md`.
 
 **Latences (Phase 9.4)** : `latency_ms` par question/mode dans le CSV, p50/p95 par mode dans `summary_table.md` (LLMOps).
 
-**Tests** : 148 tests unitaires passés (incluant `test_reranker.py` avec MockTransport, aucun serveur live), gates qualité verts (black/ruff/mypy/pytest + tsc/oxlint).
+**Tests** : 200 tests unitaires passés (incluant `test_reranker.py` avec MockTransport, aucun serveur live), gates qualité verts (black/ruff/mypy/pytest + tsc/oxlint).
 
 ---
 
@@ -133,7 +133,7 @@ Métriques de **génération** en complément des métriques gelées de retrieva
 
 ## 📊 Endpoint `/evaluate`
 
-`POST /evaluate {"dataset": "frozen" | "validation_b"}` exécute le jeu × 3 modes, agrège en macro mode × catégorie (k=5 figé) et écrit les artefacts : `results_detailed.csv` (scores par question + `retrieved_chunk_ids` — anti-biais) et `summary_table.md` (suffixés `_setb` pour la validation B — rôles distincts, jamais mélangés). Run réel : 76 s, cohérence exacte avec le runner hors-endpoint (index déterministes). Jeu gelé toujours intact (hash `48a70548…`).
+`POST /evaluate {"dataset": "frozen" | "validation_b"}` exécute le jeu × **4 modes** (dense/sparse/hybrid/hybrid_rerank), agrège en macro mode × catégorie (k=5 figé) et écrit les artefacts : `results_detailed.csv` (scores par question + `retrieved_chunk_ids` — anti-biais) et `summary_table.md` (suffixés `_setb` pour la validation B — rôles distincts, jamais mélangés). Run réel : **≈130 s** (144 recherches, reranker GPU), cohérence exacte avec le runner hors-endpoint (index déterministes). Jeu gelé toujours intact (hash `48a70548…`).
 
 ---
 

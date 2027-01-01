@@ -63,7 +63,7 @@
 | `api/conversation_store.py` | **Persistance des conversations** : CRUD SQLite (conversations + messages), schéma `database/conversations.db`, indépendant du corpus BCT ; **métriques persistées** (colonne `metrics` JSON — RAGAS / question-metrics, migration `ALTER TABLE` automatique) |
 | `generation/local_llm.py` | **Génération RAG locale** : prompt système strict, politique générique « modèle local au choix » (`:cloud`/`-cloud` refusés), contexte citable [S\<n\>] |
 | `evaluation/metrics.py` | **Métriques Recall@5 / NDCG@5 + Precision@5 / MRR@5 / Hit Rate@5** (module pur, formules gelées inchangées, métriques complémentaires additives Phase 9.3) + latence ms par requête (Phase 9.4) |
-| `evaluation/evaluate_service.py` | **Service `/evaluate`** : jeu gelé (ou validation B) × 3 modes → métriques par question → agrégat macro mode × catégorie → CSV + summary MD |
+| `evaluation/evaluate_service.py` | **Service `/evaluate`** : jeu gelé (ou validation B) × 4 modes (dense/sparse/hybrid/hybrid_rerank) → métriques par question → agrégat macro mode × catégorie → CSV + summary MD |
 | `evaluation/significance.py` | **Significativité** : IC 95 % bootstrap 1000 questions (seed 42) + Wilcoxon paired (α=0,05) — module pur |
 | `evaluation/jalon5_report.py` | **Runner des tableaux finaux** : lit les CSV détaillés → `statistical_tests.json` + summary tables enrichies |
 | `evaluation/ragas_report.py` | **Complément RAGAS** (génération) : faithfulness / answer-relevancy, judge local (défaut **qwen3.5:9b** `reasoning=False` — run publié : qwen3:8b ; override `HSL_RAGAS_JUDGE_MODEL`), 0 télémétrie |
@@ -423,7 +423,7 @@ POST /evaluate {"dataset": "frozen" | "validation_b"}
 
 `dataset: "validation_b"` exécute le jeu de validation indépendant (17q) avec artefacts suffixés `_setb` — rôle distinct du jeu gelé, jamais mélangé.
 
-Run endpoint réel : `POST /evaluate {"dataset": "frozen"}` → 200 en **76 s** (36q × 3 modes, 108 recherches) ; **cohérence exacte avec le runner hors-endpoint** (dense 0,7454/0,6309 · sparse 0,7824/0,6394 · hybrid 0,8287/0,6662 — index déterministes, l'endpoint est reproductible) ; `results_detailed.csv` = 108 lignes + en-tête. Jeu gelé intact (hash `48a70548…`).
+Run endpoint réel : `POST /evaluate {"dataset": "frozen"}` → 200 en **≈130 s** (36q × 4 modes, 144 recherches — reranker GPU `bge-reranker-v2-m3`) ; **cohérence exacte avec le runner hors-endpoint** (dense 0,7454/0,6309 · sparse 0,7824/0,6394 · hybrid 0,8287/0,6662 · hybrid_rerank 0,8380/0,7309 — index déterministes, l'endpoint est reproductible) ; `results_detailed.csv` = 144 lignes + en-tête. Jeu gelé intact (hash `48a70548…`).
 
 ---
 
@@ -436,7 +436,7 @@ Deux endpoints compagnons alimentent les métriques **par réponse** de l'interf
 - **`POST /conversations/{conv_id}/messages/{message_id}/metrics`** `{"ragas"?, "q_metrics"?, "retrieval_judged"?}` → **persistance des métriques** (204, fusion clé par clé — l'une n'écrase pas l'autre ; **contrainte : les évaluations ÉCHOUÉES ne sont jamais persistées** — `ragas` à `faithfulness` nulle filtré, idem `retrieval_judged` à `precision_at_k` nulle ; 404 message introuvable/autre conversation, 400 vide). `POST /ask` renvoie `message_id` (id DB de l'assistant) → le frontend enregistre RAGAS, question-metrics et retrieval jugé au calcul → **rechargement de page sans relance** de l'évaluation (juge 2-5 min). Colonne `metrics` JSON + migration automatique (`database/README.md`).
 - **`POST /evaluate-retrieval`** `{"question", "source_chunk_ids"}` → **métriques de retrieval à la demande** — juge LLM (`qwen3.5:9b` — même juge que RAGAS, override `HSL_RAGAS_JUDGE_MODEL`) + embeddings `bge-m3` : verdicts de pertinence par chunk 0/1/2 (JSON contraint par grammaire `format="json"`, `think=false`, timeout 600 s, `num_ctx=32768`) + similarité cosinus → métriques normalisées [0,1] (precision@k, hit@k, MRR@k, NDCG@k gradé, similarité moy/max). **Recall@k non calculé** (exige la vérité terrain complète — omission consignée, jamais imputée). Pour les questions hors jeu gelé. Persisté via l'endpoint metrics (clé `retrieval_judged` — les échecs ne sont pas persistés). `retrieval_judge.py` — runner/service injectables (testables sans Ollama).
 
-12 tests unitaires (total **148 passed**) : métriques recalculées à la main (Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5, latence ms), normalisation, retry NaN, 502, contexte manquant, reranker (MockTransport). Vérification réelle : Q019 (texte exact, hybrid) → `matched, R@5 1.0, NDCG 0.922, k=5` — **identique à `results_detailed.csv`** (retrieval déterministe).
+12 tests unitaires (total **200 passed**) : métriques recalculées à la main (Recall@5 / NDCG@5 / Precision@5 / MRR@5 / Hit Rate@5, latence ms), normalisation, retry NaN, 502, contexte manquant, reranker (MockTransport). Vérification réelle : Q019 (texte exact, hybrid) → `matched, R@5 1.0, NDCG 0.922, k=5` — **identique à `results_detailed.csv`** (retrieval déterministe).
 
 ---
 
